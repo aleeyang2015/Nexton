@@ -1,4 +1,5 @@
 import '../../domain/entities/leave_balance.dart';
+import '../../domain/entities/leave_duration_type.dart';
 import '../../domain/entities/leave_type.dart';
 import 'leave_request_form_state.dart';
 
@@ -19,6 +20,10 @@ enum LeaveFormBlock {
 
   /// A date range in which every day is a company day off.
   allDaysOff,
+
+  /// A separate day picked that is a company day off (#128): see
+  /// [LeaveFormRules.pickedDayOff].
+  dayOffPicked,
 }
 
 /// The form's own checks, as pure functions: the widget asks, and shows the
@@ -38,6 +43,47 @@ class LeaveFormRules {
     for (final type in types)
       if (type.isActive || type.id == keepId) type,
   ];
+
+  /// The parts of the day the form offers (#14), or none, and then no card:
+  /// all three on a type HR lets be taken by the half day. On any other type
+  /// a half day already on the form (HR changed the type since, or an edit
+  /// opened on it) is offered with a full day, so it can be made one; the
+  /// other half is not, as the server would refuse it.
+  static List<LeaveDurationType> dayParts(
+    LeaveRequestFormState state,
+    LeaveType? type,
+  ) {
+    if (type?.allowHalfDay ?? false) return LeaveDurationType.values;
+    if (!state.durationType.isHalfDay) return const [];
+    return [LeaveDurationType.fullDay, state.durationType];
+  }
+
+  /// The first separate day picked that is a company day off, or null
+  /// (#128). The server charges every day it is sent as a separate day, a
+  /// day off too; only a range has its days off left out there. Such a day
+  /// gets in when it was picked while the days off were not known (the
+  /// calendar refuses it once they are). Null while they are still not
+  /// known: nothing is checked that cannot be. On an edit, a day the
+  /// request already had is not counted (HR changed the calendar since), so
+  /// a reason-only edit still saves; but only while the edit keeps its
+  /// type: moved to another type, the new type's balance would be charged
+  /// for the day off.
+  static DateTime? pickedDayOff(LeaveRequestFormState state) {
+    final daysOff = state.daysOff;
+    if (state.isRange || daysOff == null) return null;
+
+    final sameType =
+        state.isEditing && state.leaveTypeId == state.originalLeaveTypeId;
+    bool had(DateTime day) =>
+        sameType && state.originalDates.any((old) => _sameDay(old, day));
+    for (final day in [...state.dates]..sort()) {
+      if (daysOff.isDayOff(day) && !had(day)) return day;
+    }
+    return null;
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   /// The years whose balance a request is charged to, earliest first: each
   /// leave day is charged to its own year, so a leave across the new year
@@ -99,8 +145,31 @@ class LeaveFormRules {
     return null;
   }
 
+  /// The years whose balance the form reads: those the request touches
+  /// ([balanceYears]), and the year the server last named as short
+  /// (`balanceRefusedYear`, #87) when the form could not tell that year by
+  /// itself. Earliest first.
+  static List<int> yearsToRead(LeaveRequestFormState state, DateTime now) {
+    final years = balanceYears(state, now);
+    final refused = state.balanceRefusedYear;
+    if (refused == null || years.contains(refused)) return years;
+    return [...years, refused]..sort();
+  }
+
+  /// True when the card must not show the figure it holds for [cardYear]:
+  /// the server has just refused for that year, and its balance has not
+  /// been read again yet ([reloading]) or could not be ([reloadFailed]).
+  /// The old figure is the one the server did not agree with.
+  static bool figureOutOfDate({
+    required LeaveRequestFormState state,
+    required int cardYear,
+    required bool reloading,
+    required bool reloadFailed,
+  }) => cardYear == state.balanceRefusedYear && (reloading || reloadFailed);
+
   /// The year whose balance the form's card shows: the one [shortYear] names,
-  /// so the user sees which balance is short, else the first of [years]
+  /// so the user sees which balance is short; else the year the server
+  /// named when it refused what was sent (#87); else the first of [years]
   /// (from [balanceYears]).
   static int cardYear({
     required LeaveRequestFormState state,
@@ -109,6 +178,7 @@ class LeaveFormRules {
     required Map<int, double?> remainingByYear,
   }) =>
       shortYear(state: state, type: type, remainingByYear: remainingByYear) ??
+      state.balanceRefusedYear ??
       years.first;
 
   /// Why [state] cannot be sent, or null when it can.
@@ -126,6 +196,8 @@ class LeaveFormRules {
     // Nothing to ask for, whatever the type: the server refuses a request
     // that comes to zero days.
     if (state.isAllDaysOff) return LeaveFormBlock.allDaysOff;
+    // A day off picked as a separate day: the server would charge it.
+    if (pickedDayOff(state) != null) return LeaveFormBlock.dayOffPicked;
 
     if (type == null) return null;
     // The type needs a file, and none is attached yet.
@@ -139,8 +211,11 @@ class LeaveFormRules {
     final total = state.totalDays;
     if (total == null) return null;
 
+    // A limit of 0 (or below, or none sent) is no limit, as on the server,
+    // which checks only a limit above 0 (#104). HR's web refuses 0 now, but
+    // types saved with it before still have it.
     final max = type.maxDaysPerRequest;
-    if (max != null && total > max) return LeaveFormBlock.maxDays;
+    if (max != null && max > 0 && total > max) return LeaveFormBlock.maxDays;
 
     final short = shortYear(
       state: state,

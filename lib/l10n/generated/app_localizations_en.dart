@@ -739,6 +739,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leaveFileOpenFailed => 'This file can\'t be opened';
 
   @override
+  String get fileLinkExpired =>
+      'This link has expired. Close it and open it again.';
+
+  @override
+  String get fileLinkExpiredRefresh =>
+      'This link has expired. Pull down on the list to refresh it.';
+
+  @override
   String get timeOffApprovalsTab => 'Team Approvals';
 
   @override
@@ -1416,10 +1424,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow the App to use the camera or photos in the phone\'s settings';
 
   @override
-  String get approvalsLeaveTab => 'Approve Leave';
+  String get approvalsLeaveTab => 'Leave';
 
   @override
-  String get approvalsTimeCorrectionTab => 'Approve Corrections';
+  String get approvalsTimeCorrectionTab => 'Forgot to scan';
 
   @override
   String get offsiteTitle => 'Off-site Clock-in';
@@ -1505,7 +1513,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get approvalsOffsiteTab => 'Approve Off-site';
+  String get approvalsOffsiteTab => 'Off-site scans';
 
   @override
   String get offsiteHistoryEmpty => 'No off-site clock-in requests';
@@ -1707,6 +1715,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get leaveAllDaysOff => 'Every day you picked is a company day off.';
+
+  @override
+  String leaveDayOffPicked(String date) {
+    return '$date is a company day off. Remove it to send.';
+  }
 
   @override
   String get leaveDaysOffLoadFailed =>
@@ -2103,6 +2116,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get otCancelledToast => 'OT request cancelled';
 
   @override
+  String get otApprovedCancelledToast => 'OT cancelled';
+
+  @override
   String get otPostsTitle => 'OT posts';
 
   @override
@@ -2296,4 +2312,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pushItemUnavailable =>
       'This item is no longer there, or it is not yours to see.';
+
+  @override
+  String leaveBalanceShortIn(String year, String remaining, String requested) {
+    return 'Not enough leave days left in $year: $remaining left, $requested asked for.';
+  }
 }

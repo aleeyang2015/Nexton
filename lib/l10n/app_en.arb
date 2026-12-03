@@ -289,6 +289,8 @@
   "leaveAttachUploadFailed": "Couldn't upload the file. Please try again.",
   "leaveFileRemove": "Remove file",
   "leaveFileOpenFailed": "This file can't be opened",
+  "fileLinkExpired": "This link has expired. Close it and open it again.",
+  "fileLinkExpiredRefresh": "This link has expired. Pull down on the list to refresh it.",
   "timeOffApprovalsTab": "Team Approvals",
   "leaveApprovalsPendingHeader": "Needs your approval ({count})",
   "@leaveApprovalsPendingHeader": {
@@ -593,8 +595,8 @@
   "uploadInvalidFile": "Could not read the file; choose it again",
   "uploadStorageUnavailable": "File upload is not available; contact HR",
   "uploadPermissionDenied": "Allow the App to use the camera or photos in the phone's settings",
-  "approvalsLeaveTab": "Approve Leave",
-  "approvalsTimeCorrectionTab": "Approve Corrections",
+  "approvalsLeaveTab": "Leave",
+  "approvalsTimeCorrectionTab": "Forgot to scan",
   "offsiteTitle": "Off-site Clock-in",
   "offsiteNoticeTitle": "Clocking in outside the work area",
   "offsiteNoticeBody": "Your position is outside every work area. Attach a photo and a reason: if you are cleared for off-site work your punch is recorded at once, otherwise HR reviews the request first.",
@@ -634,7 +636,7 @@
       "time": {"type": "String"}
     }
   },
-  "approvalsOffsiteTab": "Approve Off-site",
+  "approvalsOffsiteTab": "Off-site scans",
   "offsiteHistoryEmpty": "No off-site clock-in requests",
   "attMyRequestsMenu": "My requests",
   "attMyRequestsTitle": "My requests",
@@ -716,6 +718,10 @@
   "leaveRangeCountByServer": "The server counts the days when you send.",
   "leaveDayOffLegend": "Company day off",
   "leaveAllDaysOff": "Every day you picked is a company day off.",
+  "leaveDayOffPicked": "{date} is a company day off. Remove it to send.",
+  "@leaveDayOffPicked": {
+    "placeholders": {"date": {"type": "String"}}
+  },
   "leaveDaysOffLoadFailed": "Could not load the company's days off.",
   "leavePickRangeStart": "Pick the first day",
   "leavePickRangeEnd": "Pick the last day",
@@ -845,6 +851,7 @@
   "otSaveAction": "Save",
   "otCancelConfirm": "Cancel this OT request?",
   "otCancelledToast": "OT request cancelled",
+  "otApprovedCancelledToast": "OT cancelled",
   "otPostsTitle": "OT posts",
   "otPostPlacesLeft": "{n} places left",
   "@otPostPlacesLeft": {"placeholders": {"n": {"type": "int"}}},
@@ -915,5 +922,19 @@
       }
     }
   },
-  "pushItemUnavailable": "This item is no longer there, or it is not yours to see."
+  "pushItemUnavailable": "This item is no longer there, or it is not yours to see.",
+  "leaveBalanceShortIn": "Not enough leave days left in {year}: {remaining} left, {requested} asked for.",
+  "@leaveBalanceShortIn": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      },
+      "requested": {
+        "type": "String"
+      }
+    }
+  }
 }

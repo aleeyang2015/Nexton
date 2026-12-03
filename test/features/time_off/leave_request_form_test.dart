@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:next_on/core/errors/failure.dart';
 import 'package:next_on/core/utils/clock_provider.dart';
 import 'package:next_on/core/utils/result.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_balance.dart';
+import 'package:next_on/features/time_off/domain/entities/leave_duration_type.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_request.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_type.dart';
 import 'package:next_on/features/time_off/presentation/providers/company_days_off_notifier.dart';
@@ -646,6 +649,138 @@ void main() {
       expect(submitEnabled(tester, en.leaveEditAction), isFalse);
     });
 
+    group('the server refuses for a year the form could not check (#87)', () {
+      /// 30 December to 2 January, asked for with the company's days off not
+      /// loaded: the form cannot split the days by year, shows this year and
+      /// leaves the count to the server. Then sent, and answered [refusal].
+      Future<void> sentAndRefused(WidgetTester tester, Failure refusal) async {
+        repository
+          ..companyDaysOffResult = const Result.failure(
+            Failure.network(message: 'offline'),
+          )
+          ..balancesByYear[2027] = const Result.success(<LeaveBalance>[])
+          ..submitResult = Result.failure(refusal);
+        await pumpForm(tester);
+        form()
+          ..setRange(DateTime(2026, 12, 30), DateTime(2027, 1, 2))
+          ..setReason('New year');
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(en.leaveYearLabel(2026)), findsOneWidget);
+        expect(find.text('6 days'), findsOneWidget);
+        expect(repository.balancesCalls, isNot(contains(2027)));
+        expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+
+        await tester.runAsync(() => form().submit());
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('the card shows the year the server named, with what is '
+          'left there', (tester) async {
+        await sentAndRefused(
+          tester,
+          const Failure.validation(message: 'leaveBalanceShortIn|2027|0|2'),
+        );
+
+        expect(find.text(en.leaveYearLabel(2027)), findsOneWidget);
+        expect(find.text(en.leaveYearLabel(2026)), findsNothing);
+        expect(find.text('0 days'), findsOneWidget);
+        expect(repository.balancesCalls, contains(2027));
+        // What was asked for is still there, and can be changed and sent.
+        expect(form().state.reason, 'New year');
+        expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+      });
+
+      testWidgets('this year\'s balance is read again too', (tester) async {
+        await sentAndRefused(
+          tester,
+          const Failure.validation(message: 'leaveBalanceShortIn|2027|0|2'),
+        );
+
+        expect(repository.balancesCalls.where((y) => y == 2026).length, 2);
+      });
+
+      testWidgets('picking other days takes the card back to their own '
+          'year', (tester) async {
+        await sentAndRefused(
+          tester,
+          const Failure.validation(message: 'leaveBalanceShortIn|2027|0|2'),
+        );
+
+        form().setRange(DateTime(2026, 12, 28), DateTime(2026, 12, 30));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text(en.leaveYearLabel(2026)), findsOneWidget);
+        expect(find.text(en.leaveYearLabel(2027)), findsNothing);
+      });
+
+      testWidgets('the named year\'s balance is slow to load: sending is not '
+          'held up by it, since the form checks nothing on that year', (
+        tester,
+      ) async {
+        final never = Completer<Result<List<LeaveBalance>>>();
+        addTearDown(() => never.complete(const Result.success([])));
+        repository.holdBalances[2027] = never;
+        await sentAndRefused(
+          tester,
+          const Failure.validation(message: 'leaveBalanceShortIn|2027|0|2'),
+        );
+
+        expect(find.text(en.leaveYearLabel(2027)), findsOneWidget);
+        expect(find.text('6 days'), findsNothing);
+        expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+      });
+
+      testWidgets('a refusal that names no year leaves the card on the '
+          'year it showed', (tester) async {
+        await sentAndRefused(
+          tester,
+          const Failure.validation(message: 'leaveInsufficientBalance'),
+        );
+
+        expect(find.text(en.leaveYearLabel(2026)), findsOneWidget);
+        expect(repository.balancesCalls, isNot(contains(2027)));
+      });
+    });
+
+    testWidgets('refused for a year the form had a figure for, and the '
+        'reload fails: the card does not keep showing the old figure beside '
+        'the server\'s answer (#87)', (tester) async {
+      repository.balancesByYear[2027] = Result.success([
+        sampleLeaveBalance(year: 2027, remainingDays: 5, usedDays: 0),
+      ]);
+      await pumpForm(tester);
+      form()
+        ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)])
+        ..setReason('New year');
+      await tester.pump();
+      await tester.pump();
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+
+      // The server counted differently, and the phone has no signal to read
+      // the balances again.
+      repository
+        ..submitResult = const Result.failure(
+          Failure.validation(message: 'leaveBalanceShortIn|2027|0|1'),
+        )
+        ..balancesByYear[2026] = const Result.failure(
+          Failure.network(message: 'offline'),
+        )
+        ..balancesByYear[2027] = const Result.failure(
+          Failure.network(message: 'offline'),
+        );
+      await tester.runAsync(() => form().submit());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(en.leaveYearLabel(2027)), findsOneWidget);
+      expect(find.text('5 days'), findsNothing);
+    });
+
     testWidgets('an edit that asks for more days the balance can cover is '
         'allowed', (tester) async {
       repository.balancesByYear[2026] = Result.success([
@@ -744,6 +879,60 @@ void main() {
     });
   });
 
+  group('a type with a limit of 0 (#104: no limit, as on the server)', () {
+    final threeDays = [
+      DateTime(2026, 12, 22),
+      DateTime(2026, 12, 23),
+      DateTime(2026, 12, 24),
+    ];
+
+    /// Any "at most N days" hint, whatever N it names (0, 0.0, 2…).
+    Finder anyMaxDaysHint() =>
+        find.textContaining(en.leaveMaxDaysHint('§').split('§').first);
+
+    testWidgets('a 3-day request: no most-days hint at all, Submit on', (
+      tester,
+    ) async {
+      repository.leaveTypesResult = Result.success([
+        sampleLeaveType(maxDaysPerRequest: 0),
+      ]);
+      await pumpForm(tester);
+
+      form().setDates(threeDays);
+      await tester.pump();
+
+      expect(anyMaxDaysHint(), findsNothing);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+    });
+
+    testWidgets('from a 2-day type to a 0 type on the same 3 days: the hint '
+        'goes, Submit turns on', (tester) async {
+      repository
+        ..leaveTypesResult = Result.success([
+          sampleLeaveType(id: 'lt-short', maxDaysPerRequest: 2),
+          sampleLeaveType(id: 'lt-open', code: 'open', maxDaysPerRequest: 0),
+        ])
+        // Both with days left, so only the limit can hold Submit back.
+        ..balancesByYear[2026] = Result.success([
+          sampleLeaveBalance(leaveTypeId: 'lt-short', remainingDays: 6),
+          sampleLeaveBalance(leaveTypeId: 'lt-open', remainingDays: 6),
+        ]);
+      await pumpForm(tester);
+
+      form()
+        ..setLeaveType('lt-short')
+        ..setDates(threeDays);
+      await tester.pump();
+      expect(find.text(en.leaveMaxDaysHint('2')), findsOneWidget);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isFalse);
+
+      form().setLeaveType('lt-open');
+      await tester.pump();
+      expect(anyMaxDaysHint(), findsNothing);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+    });
+  });
+
   group('company days off', () {
     // 2026-11-20 is a Friday; the 22nd a Sunday; the 23rd a Monday.
     final friday = DateTime(2026, 11, 20);
@@ -783,6 +972,35 @@ void main() {
 
       expect(find.text(en.leaveAllDaysOff), findsOneWidget);
       expect(submitEnabled(tester, en.leaveRequestSubmit), isFalse);
+    });
+
+    testWidgets('a Sunday picked as a separate day while the days off could '
+        'not be loaded: once they load, the form will not send it and says '
+        'why; taking it off sends (#128)', (tester) async {
+      repository.companyDaysOffResult = const Result.failure(
+        Failure.network(message: 'offline'),
+      );
+      await pumpForm(tester);
+      final sunday = DateTime(2026, 11, 22);
+      form()
+        ..setMode(LeaveDaysMode.separateDays)
+        ..setDates([friday, sunday]);
+      await tester.pump();
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+
+      repository.companyDaysOffResult = const Result.success(sundaysOff);
+      await tester.tap(find.text(en.retry));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(en.leaveDayOffPicked('22 Nov 2026')), findsOneWidget);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isFalse);
+
+      form().removeDate(sunday);
+      await tester.pump();
+
+      expect(find.text(en.leaveDayOffPicked('22 Nov 2026')), findsNothing);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
     });
 
     testWidgets('when the days off cannot be loaded: a warning with Retry, '
@@ -1025,6 +1243,116 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(en.uploadFileTooLarge), findsOneWidget);
+    });
+  });
+
+  group('the day part (#14: half days are back)', () {
+    /// Personal leave takes half days; annual leave takes whole days only.
+    final personal = sampleLeaveType(
+      id: 'lt-personal',
+      code: 'personal',
+      name: 'Personal Leave',
+      nameLo: 'ລາກິດ',
+      allowHalfDay: true,
+    );
+
+    LeaveRequestFormState formState([String? id]) =>
+        container.read(leaveRequestFormNotifierProvider(id));
+
+    Finder dayPart(String label) => find.descendant(
+      of: find.ancestor(
+        of: find.text(en.leaveDurationLabel),
+        matching: find.byType(Column),
+      ),
+      matching: find.text(label),
+    );
+
+    Future<void> tapChip(WidgetTester tester, String label) async {
+      final chip = find.widgetWithText(LeaveFilterChip, label);
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pump();
+    }
+
+    testWidgets('a type that takes half days offers full day, morning and '
+        'afternoon, on full day', (tester) async {
+      repository.leaveTypesResult = Result.success([personal, annual]);
+      await pumpForm(tester);
+
+      expect(find.text(en.leaveDurationLabel), findsOneWidget);
+      expect(dayPart(en.leaveDurationFullDay), findsOneWidget);
+      expect(dayPart(en.leaveDurationFirstHalf), findsOneWidget);
+      expect(dayPart(en.leaveDurationSecondHalf), findsOneWidget);
+      expect(formState().durationType, LeaveDurationType.fullDay);
+    });
+
+    testWidgets('a type that takes whole days only shows no day part', (
+      tester,
+    ) async {
+      repository.leaveTypesResult = Result.success([annual, personal]);
+      await pumpForm(tester);
+
+      expect(find.text(en.leaveDurationLabel), findsNothing);
+      expect(find.text(en.leaveDurationFirstHalf), findsNothing);
+    });
+
+    testWidgets('tapping Morning asks for the first half of one day, with no '
+        'range to offer', (tester) async {
+      repository.leaveTypesResult = Result.success([personal, annual]);
+      await pumpForm(tester);
+
+      await tester.ensureVisible(dayPart(en.leaveDurationFirstHalf));
+      await tester.tap(dayPart(en.leaveDurationFirstHalf));
+      await tester.pump();
+
+      expect(formState().durationType, LeaveDurationType.firstHalf);
+      expect(formState().mode, LeaveDaysMode.separateDays);
+      expect(find.text(en.leaveModeRange), findsNothing);
+    });
+
+    testWidgets('Morning, then a whole-days-only type: the day part goes and '
+        'the request is a full day again', (tester) async {
+      repository.leaveTypesResult = Result.success([personal, annual]);
+      await pumpForm(tester);
+
+      await tester.ensureVisible(dayPart(en.leaveDurationFirstHalf));
+      await tester.tap(dayPart(en.leaveDurationFirstHalf));
+      await tester.pump();
+      await tapChip(tester, 'Annual Leave');
+
+      expect(find.text(en.leaveDurationLabel), findsNothing);
+      expect(formState().durationType, LeaveDurationType.fullDay);
+    });
+
+    testWidgets('an edit of a morning off on a type that no longer takes half '
+        'days still shows the day part, so it can be made a full day', (
+      tester,
+    ) async {
+      repository.leaveTypesResult = Result.success([annual]);
+      form('req-9').seed(
+        sampleLeaveRequest(
+          id: 'req-9',
+          leaveType: annual,
+          requestDays: [DateTime(2026, 11, 18)],
+          durationType: LeaveDurationType.firstHalf,
+          reason: 'Doctor',
+        ),
+      );
+      await pumpForm(tester, requestId: 'req-9');
+
+      expect(formState('req-9').durationType, LeaveDurationType.firstHalf);
+      expect(find.text(en.leaveDurationLabel), findsOneWidget);
+      // The type takes no half day: the other half is not offered.
+      expect(dayPart(en.leaveDurationFullDay), findsOneWidget);
+      expect(dayPart(en.leaveDurationFirstHalf), findsOneWidget);
+      expect(dayPart(en.leaveDurationSecondHalf), findsNothing);
+
+      await tester.ensureVisible(dayPart(en.leaveDurationFullDay));
+      await tester.tap(dayPart(en.leaveDurationFullDay));
+      await tester.pump();
+
+      expect(formState('req-9').durationType, LeaveDurationType.fullDay);
+      expect(find.text(en.leaveDurationLabel), findsNothing);
     });
   });
 }

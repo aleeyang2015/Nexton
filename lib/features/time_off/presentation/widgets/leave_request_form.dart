@@ -13,6 +13,7 @@ import '../../../../core/widgets/global_widgets.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/datasources/leave_error_code.dart';
 import '../../domain/entities/leave_balance.dart';
+import '../../domain/entities/leave_duration_type.dart';
 import '../../domain/entities/leave_type.dart';
 import '../providers/company_days_off_notifier.dart';
 import '../providers/leave_balances_notifier.dart';
@@ -142,6 +143,7 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
     AppLocalizations l10n,
     LeaveFormBlock? block,
     LeaveType? type,
+    LeaveRequestFormState state,
   ) => switch (block) {
     null => null,
     LeaveFormBlock.returnDate => l10n.leaveReturnDateHint,
@@ -151,6 +153,9 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
     ),
     LeaveFormBlock.insufficientBalance => l10n.leaveInsufficientBalanceHint,
     LeaveFormBlock.allDaysOff => l10n.leaveAllDaysOff,
+    LeaveFormBlock.dayOffPicked => l10n.leaveDayOffPicked(
+      LeaveCopy.shortDate(l10n, LeaveFormRules.pickedDayOff(state)!),
+    ),
   };
 
   /// "ແນບໄຟລ໌": the camera, the gallery, or an image or PDF file
@@ -190,8 +195,9 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
     });
     // Each leave day is charged to its own year, so the form reads the
     // balance of every year the request touches: two for a leave across the
-    // new year, one otherwise.
-    final balanceYears = LeaveFormRules.balanceYears(
+    // new year, one otherwise. And the year the server named as short when
+    // it refused what was sent, if the form could not tell it (#87).
+    final balanceYears = LeaveFormRules.yearsToRead(
       state,
       ref.watch(clockProvider)(),
     );
@@ -201,10 +207,16 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
     };
     // Each year is loaded the first time a day in it is picked. Until it
     // answers, what is left is not known, and the form waits rather than send
-    // a request the server is about to refuse.
-    final balanceLoading = balancesByYear.values.any(
-      (balances) => balances.isLoading && !balances.hasValue,
+    // a request the server is about to refuse. Only the request's own years
+    // hold a send up: a year read for the card alone (#87) is not checked.
+    final ownYears = LeaveFormRules.balanceYears(
+      state,
+      ref.watch(clockProvider)(),
     );
+    final balanceLoading = ownYears.any((year) {
+      final balances = balancesByYear[year];
+      return balances != null && balances.isLoading && !balances.hasValue;
+    });
 
     final allTypes = typesAsync.valueOrNull ?? const <LeaveType>[];
     // Only the types HR has switched on, plus, when editing, the request's
@@ -227,11 +239,17 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
       years: balanceYears,
       remainingByYear: remainingByYear,
     );
-    final balance = leaveBalanceFor(
-      balancesByYear[cardYear]?.valueOrNull,
-      state.leaveTypeId,
+    final cardBalances = balancesByYear[cardYear];
+    final figureOutOfDate = LeaveFormRules.figureOutOfDate(
+      state: state,
+      cardYear: cardYear,
+      reloading: cardBalances?.isLoading ?? false,
+      reloadFailed: cardBalances?.hasError ?? false,
     );
-    final remaining = remainingByYear[cardYear];
+    final balance = figureOutOfDate
+        ? null
+        : leaveBalanceFor(cardBalances?.valueOrNull, state.leaveTypeId);
+    final remaining = figureOutOfDate ? null : remainingByYear[cardYear];
 
     // Seed the reason field once, and default the leave type to the first one.
     if (!_reasonSeeded && state.reason.isNotEmpty) {
@@ -259,6 +277,8 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
       });
     }
 
+    final dayParts = LeaveFormRules.dayParts(state, selectedType);
+
     final blockMessage = _blockMessage(
       l10n,
       LeaveFormRules.block(
@@ -267,6 +287,7 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
         remainingByYear: remainingByYear,
       ),
       selectedType,
+      state,
     );
     // Never enable submit before the chosen type's rules are known.
     final typeResolved =
@@ -303,23 +324,18 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
               onSelect: _notifier.setLeaveType,
             ),
           ),
-          // The day-part card ("ຊ່ວງເວລາ": full day / first half / second half)
-          // is hidden for now — every request goes in as a full day.
-          // `LeaveRequestFormState.durationType` already defaults to
-          // `LeaveDurationType.fullDay` and nothing here changes it, so the
-          // half-day branches downstream stay dormant. To bring the picker
-          // back, un-comment this block and `_DurationSelector` /
-          // `_DurationRadioTile` below.
-          // if (selectedType?.allowHalfDay ?? false) ...[
-          //   heightBx(h: 16),
-          //   _SectionCard(
-          //     title: l10n.leaveDurationLabel,
-          //     child: _DurationSelector(
-          //       selected: state.durationType,
-          //       onSelect: _notifier.setDurationType,
-          //     ),
-          //   ),
-          // ],
+          // The day-part card ("ຊ່ວງເວລາ": full day / first half / second half).
+          if (dayParts.isNotEmpty) ...[
+            heightBx(h: 16),
+            _SectionCard(
+              title: l10n.leaveDurationLabel,
+              child: _DurationSelector(
+                options: dayParts,
+                selected: state.durationType,
+                onSelect: _notifier.setDurationType,
+              ),
+            ),
+          ],
           heightBx(h: 16),
           _SectionCard(
             title: l10n.leaveSelectDatesLabel,
@@ -726,15 +742,18 @@ class _LeaveTypePicker extends StatelessWidget {
   }
 }
 
-// Day-part picker — temporarily unused (see the commented block in `build`).
-// Requests are full-day only for now; restore both classes and that block
-// together.
-/*
+/// The day-part radio group: the [options] of full day, morning and
+/// afternoon the form offers.
 class _DurationSelector extends StatelessWidget {
+  final List<LeaveDurationType> options;
   final LeaveDurationType selected;
   final ValueChanged<LeaveDurationType> onSelect;
 
-  const _DurationSelector({required this.selected, required this.onSelect});
+  const _DurationSelector({
+    required this.options,
+    required this.selected,
+    required this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -746,7 +765,7 @@ class _DurationSelector extends StatelessWidget {
         spacing: 16,
         runSpacing: 4,
         children: [
-          for (final type in LeaveDurationType.values)
+          for (final type in options)
             _DurationRadioTile(
               label: LeaveCopy.durationLabel(l10n, type),
               selected: type == selected,
@@ -802,7 +821,6 @@ class _DurationRadioTile extends StatelessWidget {
     );
   }
 }
-*/
 
 /// Opens the multi-select date calendar for the "Select leave dates" card.
 class _PickDatesButton extends StatelessWidget {

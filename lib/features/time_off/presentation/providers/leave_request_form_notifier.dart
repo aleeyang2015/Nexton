@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/datasources/leave_error_code.dart';
@@ -16,6 +17,7 @@ import '../../domain/entities/leave_request_draft.dart';
 import '../../domain/entities/leave_type.dart';
 import '../../time_off_providers.dart';
 import 'leave_balances_notifier.dart';
+import 'leave_form_rules.dart';
 import 'leave_history_notifier.dart';
 import 'leave_pending_request_notifier.dart';
 import 'leave_request_form_state.dart';
@@ -109,6 +111,7 @@ class LeaveRequestFormNotifier
       reason: request.reason,
       originalLeaveTypeId: request.leaveType.id,
       originalDaysByYear: _daysByYear(request, days),
+      originalDates: days,
       files: request.attachments,
     );
   }
@@ -208,6 +211,7 @@ class LeaveRequestFormNotifier
     state = state.copyWith(
       leaveTypeId: leaveTypeId,
       typeRefused: false,
+      balanceRefusedYear: null,
       durationType: wholeDaysOnly
           ? LeaveDurationType.fullDay
           : state.durationType,
@@ -232,6 +236,7 @@ class LeaveRequestFormNotifier
         dates: state.chargedDays ?? const [],
         rangeStart: null,
         rangeEnd: null,
+        balanceRefusedYear: null,
       );
       return;
     }
@@ -242,6 +247,7 @@ class LeaveRequestFormNotifier
       rangeStart: picked.isEmpty ? null : picked.first,
       rangeEnd: picked.isEmpty ? null : picked.last,
       dates: const [],
+      balanceRefusedYear: null,
     );
   }
 
@@ -257,6 +263,7 @@ class LeaveRequestFormNotifier
       rangeStart: ordered.$1,
       rangeEnd: ordered.$2,
       dates: const [],
+      balanceRefusedYear: null,
     );
   }
 
@@ -275,35 +282,53 @@ class LeaveRequestFormNotifier
       dates: updated,
       rangeStart: null,
       rangeEnd: null,
+      balanceRefusedYear: null,
     );
   }
 
   void removeDate(DateTime date) {
-    state = state.copyWith(dates: state.dates.where((d) => d != date).toList());
+    state = state.copyWith(
+      dates: state.dates.where((d) => d != date).toList(),
+      balanceRefusedYear: null,
+    );
   }
 
   /// A half day is exactly one date, so choosing one moves the form to
   /// separate days and keeps the earliest day picked so far.
   void setDurationType(LeaveDurationType type) {
     if (!type.isHalfDay) {
-      state = state.copyWith(durationType: type);
+      state = state.copyWith(durationType: type, balanceRefusedYear: null);
       return;
     }
 
     // The first day that would be charged. A range of days off only has
     // none, and its first day is not offered in its place: sent as a
     // separate day it would be charged. With the days off unknown the
-    // range's own first day is the best there is.
+    // range's own first day is the best there is. Of separate days, the
+    // first that is not a day off (#128); if all are, the first is kept
+    // rather than the user's days taken away.
     final charged = state.chargedDays;
+    final daysOff = state.daysOff;
     final first = charged == null
         ? state.firstLeaveDate
-        : (charged.isEmpty ? null : charged.first);
+        : charged
+                  .where((day) => daysOff == null || !daysOff.isDayOff(day))
+                  .firstOrNull ??
+              charged.firstOrNull;
+    final dates = first == null ? const <DateTime>[] : [first];
+    // A return date picked by hand was for the days now cut: it goes, and
+    // the form's own one (the day after) takes its place. Days that are not
+    // known (a range, days off unknown) count as cut.
+    final before = state.chargedDays;
+    final sameDays = before != null && listEquals(before, dates);
     state = state.copyWith(
       durationType: type,
       mode: LeaveDaysMode.separateDays,
-      dates: first == null ? const [] : [first],
+      dates: dates,
       rangeStart: null,
       rangeEnd: null,
+      returnToWorkOverride: sameDays ? state.returnToWorkOverride : null,
+      balanceRefusedYear: null,
     );
   }
 
@@ -311,6 +336,16 @@ class LeaveRequestFormNotifier
       state = state.copyWith(returnToWorkOverride: date);
 
   void setReason(String reason) => state = state.copyWith(reason: reason);
+
+  /// True while the form still asks for what [sent] asked for: the same
+  /// type, the same days, the same part of the day.
+  bool _asksTheSame(LeaveRequestFormState sent) =>
+      state.leaveTypeId == sent.leaveTypeId &&
+      state.mode == sent.mode &&
+      state.rangeStart == sent.rangeStart &&
+      state.rangeEnd == sent.rangeEnd &&
+      state.durationType == sent.durationType &&
+      listEquals(state.dates, sent.dates);
 
   /// Submits (or, in edit mode, updates) the form. Returns whether it
   /// succeeded. A range in which every day is a company day off is not sent:
@@ -324,6 +359,8 @@ class LeaveRequestFormNotifier
         state.submission.isLoading ||
         !state.hasDays ||
         state.isAllDaysOff ||
+        // A day off picked as a separate day would be charged (#128).
+        LeaveFormRules.pickedDayOff(state) != null ||
         !state.hasValidReturnToWorkDate) {
       return false;
     }
@@ -349,6 +386,7 @@ class LeaveRequestFormNotifier
 
     final editingId = state.editingRequestId;
     final builds = _builds;
+    final sent = state;
     final result = editingId == null
         ? await ref.read(submitLeaveRequestUseCaseProvider)(draft)
         : await ref.read(updateLeaveRequestUseCaseProvider)((
@@ -377,6 +415,18 @@ class LeaveRequestFormNotifier
         // The type picked is switched off or gone: the user picks again
         // (the form does not pick for them), from a list asked for again. A
         // reload that fails leaves the list as it is. What was typed stays.
+        // A half day on a type the server says takes whole days only: HR
+        // changed the type since the list was read. The list is asked for
+        // again, so the form offers a full day only (#14). The type itself
+        // still stands, so nothing has to be picked again.
+        if (LeaveRuleCode.tokenOf(failure) ==
+            LeaveRuleCode.tokenHalfDayNotAllowed) {
+          unawaited(
+            ref
+                .read(leaveTypesNotifierProvider.notifier)
+                .reloadKeepingList(),
+          );
+        }
         if (LeaveRuleCode.isTypeRefused(failure)) {
           state = state.copyWith(typeRefused: true);
           unawaited(
@@ -384,6 +434,25 @@ class LeaveRequestFormNotifier
                 .read(leaveTypesNotifierProvider.notifier)
                 .reloadKeepingList(),
           );
+        }
+        // Not enough days left: what the card showed was not what the
+        // server counted with, so the balances are read again. When the
+        // server names the short year, the card shows that one (#87).
+        final shortYear = LeaveRuleCode.balanceYearOf(failure);
+        if (shortYear != null ||
+            LeaveErrorCode.tokenOf(failure) ==
+                LeaveErrorCode.tokenInsufficientBalance) {
+          // The year is kept only for the request as it was sent, and only
+          // a year that request has a day in: the answer may land after the
+          // user changed the days, and a year from nowhere is not shown.
+          if (_asksTheSame(sent)) {
+            state = state.copyWith(
+              balanceRefusedYear: state.touchesYear(shortYear)
+                  ? shortYear
+                  : null,
+            );
+          }
+          ref.invalidate(leaveBalancesNotifierProvider);
         }
         if (editingId != null && LeaveErrorCode.isStaleForOwner(failure)) {
           _stale = true;
@@ -398,7 +467,10 @@ class LeaveRequestFormNotifier
           _form++;
           state = LeaveRequestFormState(daysOff: state.daysOff);
         } else {
-          state = state.copyWith(submission: AsyncValue.data(request));
+          state = state.copyWith(
+            submission: AsyncValue.data(request),
+            balanceRefusedYear: null,
+          );
         }
         ref.invalidate(leaveHistoryNotifierProvider);
         ref.invalidate(leaveBalancesNotifierProvider);

@@ -92,6 +92,29 @@ void main() {
       expect(stateOf(container).durationType, LeaveDurationType.secondHalf);
     });
 
+    test('a half day that cuts the days picked forgets the return date '
+        'picked by hand for them (#14)', () {
+      final container = containerWith();
+      formOf(container)
+        ..setDates([DateTime(2026, 11, 18), DateTime(2026, 11, 19)])
+        ..setReturnToWorkDate(DateTime(2026, 11, 20))
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container).dates, [DateTime(2026, 11, 18)]);
+      expect(stateOf(container).returnToWorkOverride, isNull);
+    });
+
+    test('a half day on the one day already picked keeps the return date '
+        'picked by hand (#14)', () {
+      final container = containerWith();
+      formOf(container)
+        ..setDates([DateTime(2026, 11, 18)])
+        ..setReturnToWorkDate(DateTime(2026, 11, 20))
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container).returnToWorkOverride, DateTime(2026, 11, 20));
+    });
+
     test('removeDate drops that day only', () {
       final container = containerWith();
       formOf(container)
@@ -280,6 +303,197 @@ void main() {
       expect(reset.hasDays, isFalse);
       expect(reset.reason, isEmpty);
       expect(reset.files, isEmpty);
+    });
+
+    group('refused for the balance of a year the server names (#87)', () {
+      const refused = Failure.validation(
+        message: 'leaveBalanceShortIn|2027|0|2',
+        code: 'INSUFFICIENT_BALANCE',
+      );
+
+      test('the year is kept for the card, and the balances are read '
+          'again', () async {
+        repository.submitResult = const Result.failure(refused);
+        final container = containerWith();
+        container.listen(leaveBalancesNotifierProvider(2026), (_, _) {});
+        await container.read(leaveBalancesNotifierProvider(2026).future);
+        expect(repository.balancesCalls, [2026]);
+        final form = formOf(container)
+          ..setLeaveType('lt-annual')
+          ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)])
+          ..setReason('Trip');
+
+        expect(await form.submit(), isFalse);
+        await container.read(leaveBalancesNotifierProvider(2026).future);
+
+        final state = stateOf(container);
+        expect(state.balanceRefusedYear, 2027);
+        expect(state.submission.error, refused);
+        expect(state.reason, 'Trip');
+        expect(repository.balancesCalls, [2026, 2026]);
+      });
+
+      test('an edit keeps the year too, and its page stays open', () async {
+        repository.updateResult = const Result.failure(refused);
+        final container = containerWith();
+        final form = formOf(container, 'req-7')
+          ..seed(sampleLeaveRequest(id: 'req-7'))
+          ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)]);
+
+        expect(await form.submit(), isFalse);
+
+        expect(stateOf(container, 'req-7').balanceRefusedYear, 2027);
+      });
+
+      test('any change to what is asked for forgets the year: the refusal '
+          'was about the request as it was sent', () async {
+        final changes = <String, void Function(LeaveRequestFormNotifier)>{
+          'other days': (f) => f.setDates([DateTime(2026, 12, 30)]),
+          'a day removed': (f) => f.removeDate(DateTime(2027, 1, 4)),
+          'a range': (f) =>
+              f.setRange(DateTime(2026, 12, 28), DateTime(2026, 12, 30)),
+          'the other way of picking': (f) => f.setMode(LeaveDaysMode.range),
+          'another type': (f) => f.setLeaveType('lt-sick'),
+          'a half day': (f) => f.setDurationType(LeaveDurationType.firstHalf),
+        };
+        for (final MapEntry(key: what, value: change) in changes.entries) {
+          repository = FakeLeaveRepository()
+            ..submitResult = const Result.failure(refused);
+          final container = containerWith();
+          final form = formOf(container)
+            ..setLeaveType('lt-annual')
+            ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)]);
+          await form.submit();
+          expect(stateOf(container).balanceRefusedYear, 2027, reason: what);
+
+          change(form);
+
+          expect(stateOf(container).balanceRefusedYear, isNull, reason: what);
+        }
+      });
+
+      test('typing a reason does not forget it', () async {
+        repository.submitResult = const Result.failure(refused);
+        final container = containerWith();
+        final form = formOf(container)
+          ..setLeaveType('lt-annual')
+          ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)]);
+        await form.submit();
+
+        form.setReason('a longer reason');
+
+        expect(stateOf(container).balanceRefusedYear, 2027);
+      });
+
+      test('sending the same again and failing for another reason keeps the '
+          'year: nothing about the request changed', () async {
+        repository.submitResult = const Result.failure(refused);
+        final container = containerWith();
+        final form = formOf(container)
+          ..setLeaveType('lt-annual')
+          ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)]);
+        await form.submit();
+
+        final hold = Completer<void>();
+        repository
+          ..holdSubmit = hold
+          ..submitResult = const Result.failure(
+            Failure.network(message: 'offline'),
+          );
+        final resend = form.submit();
+        // On its way: the card must not flip back meanwhile.
+        expect(stateOf(container).balanceRefusedYear, 2027);
+        hold.complete();
+        expect(await resend, isFalse);
+
+        expect(stateOf(container).balanceRefusedYear, 2027);
+      });
+
+      test('a request that is then accepted leaves no year: new or '
+          'edited', () async {
+        repository.submitResult = const Result.failure(refused);
+        final container = containerWith();
+        final form = formOf(container)
+          ..setLeaveType('lt-annual')
+          ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)]);
+        await form.submit();
+        repository.submitResult = Result.success(sampleLeaveRequest());
+        expect(await form.submit(), isTrue);
+        expect(stateOf(container).balanceRefusedYear, isNull);
+
+        repository.updateResult = const Result.failure(refused);
+        final edit = formOf(container, 'req-7')
+          ..seed(sampleLeaveRequest(id: 'req-7'))
+          ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)]);
+        await edit.submit();
+        expect(stateOf(container, 'req-7').balanceRefusedYear, 2027);
+        repository.updateResult = Result.success(
+          sampleLeaveRequest(id: 'req-7'),
+        );
+        expect(await edit.submit(), isTrue);
+        expect(stateOf(container, 'req-7').balanceRefusedYear, isNull);
+      });
+
+      test('a refusal that lands after the days were changed is about the '
+          'old request: no year is kept, the balances are still read '
+          'again', () async {
+        final hold = Completer<void>();
+        repository
+          ..holdSubmit = hold
+          ..submitResult = const Result.failure(refused);
+        final container = containerWith();
+        container.listen(leaveBalancesNotifierProvider(2026), (_, _) {});
+        await container.read(leaveBalancesNotifierProvider(2026).future);
+        final form = formOf(container)
+          ..setLeaveType('lt-annual')
+          ..setDates([DateTime(2026, 12, 30), DateTime(2027, 1, 4)]);
+
+        final sending = form.submit();
+        form.setDates([DateTime(2026, 12, 30)]);
+        hold.complete();
+        expect(await sending, isFalse);
+        await container.read(leaveBalancesNotifierProvider(2026).future);
+
+        expect(stateOf(container).balanceRefusedYear, isNull);
+        expect(stateOf(container).dates, [DateTime(2026, 12, 30)]);
+        expect(repository.balancesCalls, [2026, 2026]);
+      });
+
+      test('a year the request has no day in is not kept for the card', () async {
+        for (final year in [2001, 2025, 2028]) {
+          repository = FakeLeaveRepository()
+            ..submitResult = Result.failure(
+              Failure.validation(message: 'leaveBalanceShortIn|$year|0|2'),
+            );
+          final container = containerWith();
+          final form = formOf(container)
+            ..setLeaveType('lt-annual')
+            ..setRange(DateTime(2026, 12, 30), DateTime(2027, 1, 2));
+
+          expect(await form.submit(), isFalse);
+
+          expect(stateOf(container).balanceRefusedYear, isNull, reason: '$year');
+        }
+      });
+
+      test('a refusal with no year (the plain text) keeps none, and reads '
+          'the balances again all the same', () async {
+        repository.submitResult = const Result.failure(
+          Failure.validation(message: 'leaveInsufficientBalance'),
+        );
+        final container = containerWith();
+        container.listen(leaveBalancesNotifierProvider(2026), (_, _) {});
+        await container.read(leaveBalancesNotifierProvider(2026).future);
+        final form = formOf(container)
+          ..setLeaveType('lt-annual')
+          ..setDates([DateTime(2026, 12, 30)]);
+
+        expect(await form.submit(), isFalse);
+        await container.read(leaveBalancesNotifierProvider(2026).future);
+
+        expect(stateOf(container).balanceRefusedYear, isNull);
+        expect(repository.balancesCalls, [2026, 2026]);
+      });
     });
 
     test('a failure keeps what was typed and surfaces the failure', () async {
@@ -743,6 +957,39 @@ void main() {
       expect(state.lastLeaveDate, monday);
     });
 
+    test('a half day on a one-day range keeps the return date picked by '
+        'hand: no day was cut (#14)', () async {
+      final container = await closedOnSundays();
+      formOf(container)
+        ..setRange(monday, monday)
+        ..setReturnToWorkDate(DateTime(2026, 11, 25))
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container).dates, [monday]);
+      expect(stateOf(container).returnToWorkOverride, DateTime(2026, 11, 25));
+    });
+
+    test('a half day on a range Friday to Monday, Sunday off, forgets the '
+        'return date picked by hand: the days were cut (#14)', () async {
+      final container = await closedOnSundays();
+      formOf(container)
+        ..setRange(friday, monday)
+        ..setReturnToWorkDate(DateTime(2026, 11, 25))
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container).dates, [friday]);
+      expect(stateOf(container).returnToWorkOverride, isNull);
+    });
+
+    test('an edit remembers the days it opened with (#128)', () {
+      final container = containerWith();
+      formOf(container, 'req-7').seed(
+        sampleLeaveRequest(id: 'req-7', requestDays: [friday, sunday]),
+      );
+
+      expect(stateOf(container, 'req-7').originalDates, [friday, sunday]);
+    });
+
     test('a range is put in order, whichever end was given first', () async {
       final container = await closedOnSundays();
 
@@ -788,6 +1035,77 @@ void main() {
 
       expect(await form.submit(), isFalse);
       expect(repository.submitCalls, isEmpty);
+    });
+
+    test('a day off picked as a separate day is not sent, whatever the '
+        'button shows (#128)', () async {
+      final container = await closedOnSundays();
+      final form = formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setMode(LeaveDaysMode.separateDays)
+        ..setDates([friday, sunday]);
+
+      expect(await form.submit(), isFalse);
+      expect(repository.submitCalls, isEmpty);
+    });
+
+    test('a range Sunday to Tuesday made a morning while the days off were '
+        'not known: once they load, the Sunday is caught (#128)', () async {
+      final container = containerWith();
+      final form = formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setRange(sunday, DateTime(2026, 11, 24))
+        ..setDurationType(LeaveDurationType.firstHalf);
+      expect(stateOf(container).dates, [sunday]);
+
+      form.setDaysOff(sundaysOff);
+
+      expect(LeaveFormRules.pickedDayOff(stateOf(container)), sunday);
+      expect(await form.submit(), isFalse);
+      expect(repository.submitCalls, isEmpty);
+    });
+
+    test('an edit that already had a day off, now only its reason changed, '
+        'still saves (#128)', () async {
+      final container = await closedOnSundays();
+      final form = formOf(container, 'req-7')
+        ..seed(sampleLeaveRequest(id: 'req-7', requestDays: [friday, sunday]))
+        ..setReason('A new reason');
+
+      expect(await form.submit(), isTrue);
+      expect(repository.updateCalls.single.draft.dates, [friday, sunday]);
+    });
+
+    test('an edit moved to another type checks its old days off too: the new '
+        'type would be charged for them (#128)', () async {
+      final container = await closedOnSundays();
+      final form = formOf(container, 'req-7')
+        ..seed(sampleLeaveRequest(id: 'req-7', requestDays: [friday, sunday]))
+        ..setLeaveType('lt-sick');
+
+      expect(LeaveFormRules.pickedDayOff(stateOf(container, 'req-7')), sunday);
+      expect(await form.submit(), isFalse);
+      expect(repository.updateCalls, isEmpty);
+    });
+
+    test('a half day keeps the first working day picked, not a day off '
+        '(#128)', () async {
+      final container = await closedOnSundays();
+      formOf(container, 'req-7')
+        ..seed(sampleLeaveRequest(id: 'req-7', requestDays: [sunday, monday]))
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container, 'req-7').dates, [monday]);
+    });
+
+    test('a half day on picked days that are all days off keeps the first: '
+        'the form does not take the user\'s days away (#128)', () async {
+      final container = await closedOnSundays();
+      formOf(container, 'req-7')
+        ..seed(sampleLeaveRequest(id: 'req-7', requestDays: [sunday]))
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container, 'req-7').dates, [sunday]);
     });
 
     test('the default return date skips days off: after a Saturday-only '
@@ -1152,6 +1470,29 @@ void main() {
       });
     });
 
+    test('a half day the server refuses for the type: the types are asked '
+        'for again, so the form learns the type takes whole days only; the '
+        'type need not be picked again (#14)', () async {
+      repository = FakeLeaveRepository()
+        ..submitResult = const Result.failure(
+          Failure.validation(message: 'leaveRuleHalfDayNotAllowed'),
+        );
+      final container = containerWith();
+      container.listen(leaveTypesNotifierProvider, (_, _) {});
+      await container.read(leaveTypesNotifierProvider.future);
+      final form = formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setDates([DateTime(2026, 11, 18)])
+        ..setReason('kept');
+
+      expect(await form.submit(), isFalse);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.leaveTypesCalls, 2);
+      expect(stateOf(container).typeRefused, isFalse);
+      expect(stateOf(container).reason, 'kept');
+    });
+
     test('another refusal (too long, or an unrelated VALIDATION_ERROR) does '
         'not ask for the leave types again, and nothing has to be picked',
         () async {
@@ -1326,6 +1667,40 @@ void main() {
       expect(block(), isNull);
       form.removeFile(0);
       expect(block(), LeaveFormBlock.attachmentRequired);
+    });
+  });
+
+  group('the most days a request may ask for (#104)', () {
+    // Tuesday to Thursday: three working days.
+    final threeDays = [
+      DateTime(2026, 11, 17),
+      DateTime(2026, 11, 18),
+      DateTime(2026, 11, 19),
+    ];
+
+    LeaveFormBlock? blockFor(double? max) {
+      final container = containerWith();
+      formOf(container).setDates(threeDays);
+      expect(stateOf(container).totalDays, 3);
+      return LeaveFormRules.block(
+        state: stateOf(container),
+        type: sampleLeaveType(maxDaysPerRequest: max),
+        remainingByYear: const {},
+      );
+    }
+
+    test('0 is no limit, as on the server: a 3-day request is not blocked',
+        () {
+      expect(blockFor(0), isNull);
+    });
+
+    test('a real limit still blocks: 2 days, 3 asked', () {
+      expect(blockFor(2), LeaveFormBlock.maxDays);
+    });
+
+    test('no limit sent, or one below 0: not blocked', () {
+      expect(blockFor(null), isNull);
+      expect(blockFor(-1), isNull);
     });
   });
 }

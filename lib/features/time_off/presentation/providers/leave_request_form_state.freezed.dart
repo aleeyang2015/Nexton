@@ -42,6 +42,12 @@ mixin _$LeaveRequestFormState {
   /// not pick one for them.
   bool get typeRefused => throw _privateConstructorUsedError;
 
+  /// The year the server said is short of days when it refused what this
+  /// form last sent (#87): the card shows that year's balance. Forgotten
+  /// as soon as the days or the type change, since the refusal was about
+  /// the request as it was sent.
+  int? get balanceRefusedYear => throw _privateConstructorUsedError;
+
   /// Edit mode only: the leave type the request had when it was opened. The
   /// form keeps offering it even after HR switched it off.
   String? get originalLeaveTypeId => throw _privateConstructorUsedError;
@@ -51,6 +57,11 @@ mixin _$LeaveRequestFormState {
   /// checked against a year's balance only when it asks for more days in
   /// that year than this, as the server does.
   Map<int, double> get originalDaysByYear => throw _privateConstructorUsedError;
+
+  /// Edit mode only: the days the request had when it was opened. A day
+  /// among them that is a company day off now (HR changed the calendar
+  /// since) does not stop the edit; only a day off added does (#128).
+  List<DateTime> get originalDates => throw _privateConstructorUsedError;
 
   /// The request's files: on an edit, those it had (as the server sent
   /// them), then any uploaded here.
@@ -92,8 +103,10 @@ abstract class $LeaveRequestFormStateCopyWith<$Res> {
     String reason,
     CompanyDaysOff? daysOff,
     bool typeRefused,
+    int? balanceRefusedYear,
     String? originalLeaveTypeId,
     Map<int, double> originalDaysByYear,
+    List<DateTime> originalDates,
     List<LeaveAttachment> files,
     bool filesChanged,
     int uploadingFiles,
@@ -131,8 +144,10 @@ class _$LeaveRequestFormStateCopyWithImpl<
     Object? reason = null,
     Object? daysOff = freezed,
     Object? typeRefused = null,
+    Object? balanceRefusedYear = freezed,
     Object? originalLeaveTypeId = freezed,
     Object? originalDaysByYear = null,
+    Object? originalDates = null,
     Object? files = null,
     Object? filesChanged = null,
     Object? uploadingFiles = null,
@@ -185,6 +200,10 @@ class _$LeaveRequestFormStateCopyWithImpl<
                 ? _value.typeRefused
                 : typeRefused // ignore: cast_nullable_to_non_nullable
                       as bool,
+            balanceRefusedYear: freezed == balanceRefusedYear
+                ? _value.balanceRefusedYear
+                : balanceRefusedYear // ignore: cast_nullable_to_non_nullable
+                      as int?,
             originalLeaveTypeId: freezed == originalLeaveTypeId
                 ? _value.originalLeaveTypeId
                 : originalLeaveTypeId // ignore: cast_nullable_to_non_nullable
@@ -193,6 +212,10 @@ class _$LeaveRequestFormStateCopyWithImpl<
                 ? _value.originalDaysByYear
                 : originalDaysByYear // ignore: cast_nullable_to_non_nullable
                       as Map<int, double>,
+            originalDates: null == originalDates
+                ? _value.originalDates
+                : originalDates // ignore: cast_nullable_to_non_nullable
+                      as List<DateTime>,
             files: null == files
                 ? _value.files
                 : files // ignore: cast_nullable_to_non_nullable
@@ -252,8 +275,10 @@ abstract class _$$LeaveRequestFormStateImplCopyWith<$Res>
     String reason,
     CompanyDaysOff? daysOff,
     bool typeRefused,
+    int? balanceRefusedYear,
     String? originalLeaveTypeId,
     Map<int, double> originalDaysByYear,
+    List<DateTime> originalDates,
     List<LeaveAttachment> files,
     bool filesChanged,
     int uploadingFiles,
@@ -289,8 +314,10 @@ class __$$LeaveRequestFormStateImplCopyWithImpl<$Res>
     Object? reason = null,
     Object? daysOff = freezed,
     Object? typeRefused = null,
+    Object? balanceRefusedYear = freezed,
     Object? originalLeaveTypeId = freezed,
     Object? originalDaysByYear = null,
+    Object? originalDates = null,
     Object? files = null,
     Object? filesChanged = null,
     Object? uploadingFiles = null,
@@ -343,6 +370,10 @@ class __$$LeaveRequestFormStateImplCopyWithImpl<$Res>
             ? _value.typeRefused
             : typeRefused // ignore: cast_nullable_to_non_nullable
                   as bool,
+        balanceRefusedYear: freezed == balanceRefusedYear
+            ? _value.balanceRefusedYear
+            : balanceRefusedYear // ignore: cast_nullable_to_non_nullable
+                  as int?,
         originalLeaveTypeId: freezed == originalLeaveTypeId
             ? _value.originalLeaveTypeId
             : originalLeaveTypeId // ignore: cast_nullable_to_non_nullable
@@ -351,6 +382,10 @@ class __$$LeaveRequestFormStateImplCopyWithImpl<$Res>
             ? _value._originalDaysByYear
             : originalDaysByYear // ignore: cast_nullable_to_non_nullable
                   as Map<int, double>,
+        originalDates: null == originalDates
+            ? _value._originalDates
+            : originalDates // ignore: cast_nullable_to_non_nullable
+                  as List<DateTime>,
         files: null == files
             ? _value._files
             : files // ignore: cast_nullable_to_non_nullable
@@ -391,8 +426,10 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
     this.reason = '',
     this.daysOff,
     this.typeRefused = false,
+    this.balanceRefusedYear,
     this.originalLeaveTypeId,
     final Map<int, double> originalDaysByYear = const <int, double>{},
+    final List<DateTime> originalDates = const <DateTime>[],
     final List<LeaveAttachment> files = const <LeaveAttachment>[],
     this.filesChanged = false,
     this.uploadingFiles = 0,
@@ -400,6 +437,7 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
     this.submission = const AsyncValue<LeaveRequest?>.data(null),
   }) : _dates = dates,
        _originalDaysByYear = originalDaysByYear,
+       _originalDates = originalDates,
        _files = files,
        super._();
 
@@ -451,6 +489,13 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
   @JsonKey()
   final bool typeRefused;
 
+  /// The year the server said is short of days when it refused what this
+  /// form last sent (#87): the card shows that year's balance. Forgotten
+  /// as soon as the days or the type change, since the refusal was about
+  /// the request as it was sent.
+  @override
+  final int? balanceRefusedYear;
+
   /// Edit mode only: the leave type the request had when it was opened. The
   /// form keeps offering it even after HR switched it off.
   @override
@@ -473,6 +518,22 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
       return _originalDaysByYear;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableMapView(_originalDaysByYear);
+  }
+
+  /// Edit mode only: the days the request had when it was opened. A day
+  /// among them that is a company day off now (HR changed the calendar
+  /// since) does not stop the edit; only a day off added does (#128).
+  final List<DateTime> _originalDates;
+
+  /// Edit mode only: the days the request had when it was opened. A day
+  /// among them that is a company day off now (HR changed the calendar
+  /// since) does not stop the edit; only a day off added does (#128).
+  @override
+  @JsonKey()
+  List<DateTime> get originalDates {
+    if (_originalDates is EqualUnmodifiableListView) return _originalDates;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_originalDates);
   }
 
   /// The request's files: on an edit, those it had (as the server sent
@@ -509,7 +570,7 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
 
   @override
   String toString() {
-    return 'LeaveRequestFormState(editingRequestId: $editingRequestId, leaveTypeId: $leaveTypeId, mode: $mode, dates: $dates, rangeStart: $rangeStart, rangeEnd: $rangeEnd, durationType: $durationType, returnToWorkOverride: $returnToWorkOverride, reason: $reason, daysOff: $daysOff, typeRefused: $typeRefused, originalLeaveTypeId: $originalLeaveTypeId, originalDaysByYear: $originalDaysByYear, files: $files, filesChanged: $filesChanged, uploadingFiles: $uploadingFiles, fileFailure: $fileFailure, submission: $submission)';
+    return 'LeaveRequestFormState(editingRequestId: $editingRequestId, leaveTypeId: $leaveTypeId, mode: $mode, dates: $dates, rangeStart: $rangeStart, rangeEnd: $rangeEnd, durationType: $durationType, returnToWorkOverride: $returnToWorkOverride, reason: $reason, daysOff: $daysOff, typeRefused: $typeRefused, balanceRefusedYear: $balanceRefusedYear, originalLeaveTypeId: $originalLeaveTypeId, originalDaysByYear: $originalDaysByYear, originalDates: $originalDates, files: $files, filesChanged: $filesChanged, uploadingFiles: $uploadingFiles, fileFailure: $fileFailure, submission: $submission)';
   }
 
   @override
@@ -535,11 +596,17 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
             (identical(other.daysOff, daysOff) || other.daysOff == daysOff) &&
             (identical(other.typeRefused, typeRefused) ||
                 other.typeRefused == typeRefused) &&
+            (identical(other.balanceRefusedYear, balanceRefusedYear) ||
+                other.balanceRefusedYear == balanceRefusedYear) &&
             (identical(other.originalLeaveTypeId, originalLeaveTypeId) ||
                 other.originalLeaveTypeId == originalLeaveTypeId) &&
             const DeepCollectionEquality().equals(
               other._originalDaysByYear,
               _originalDaysByYear,
+            ) &&
+            const DeepCollectionEquality().equals(
+              other._originalDates,
+              _originalDates,
             ) &&
             const DeepCollectionEquality().equals(other._files, _files) &&
             (identical(other.filesChanged, filesChanged) ||
@@ -553,7 +620,7 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     editingRequestId,
     leaveTypeId,
@@ -566,14 +633,16 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
     reason,
     daysOff,
     typeRefused,
+    balanceRefusedYear,
     originalLeaveTypeId,
     const DeepCollectionEquality().hash(_originalDaysByYear),
+    const DeepCollectionEquality().hash(_originalDates),
     const DeepCollectionEquality().hash(_files),
     filesChanged,
     uploadingFiles,
     fileFailure,
     submission,
-  );
+  ]);
 
   @JsonKey(ignore: true)
   @override
@@ -599,8 +668,10 @@ abstract class _LeaveRequestFormState extends LeaveRequestFormState {
     final String reason,
     final CompanyDaysOff? daysOff,
     final bool typeRefused,
+    final int? balanceRefusedYear,
     final String? originalLeaveTypeId,
     final Map<int, double> originalDaysByYear,
+    final List<DateTime> originalDates,
     final List<LeaveAttachment> files,
     final bool filesChanged,
     final int uploadingFiles,
@@ -641,6 +712,12 @@ abstract class _LeaveRequestFormState extends LeaveRequestFormState {
   /// not pick one for them.
   bool get typeRefused;
   @override
+  /// The year the server said is short of days when it refused what this
+  /// form last sent (#87): the card shows that year's balance. Forgotten
+  /// as soon as the days or the type change, since the refusal was about
+  /// the request as it was sent.
+  int? get balanceRefusedYear;
+  @override
   /// Edit mode only: the leave type the request had when it was opened. The
   /// form keeps offering it even after HR switched it off.
   String? get originalLeaveTypeId;
@@ -650,6 +727,11 @@ abstract class _LeaveRequestFormState extends LeaveRequestFormState {
   /// checked against a year's balance only when it asks for more days in
   /// that year than this, as the server does.
   Map<int, double> get originalDaysByYear;
+  @override
+  /// Edit mode only: the days the request had when it was opened. A day
+  /// among them that is a company day off now (HR changed the calendar
+  /// since) does not stop the edit; only a day off added does (#128).
+  List<DateTime> get originalDates;
   @override
   /// The request's files: on an edit, those it had (as the server sent
   /// them), then any uploaded here.

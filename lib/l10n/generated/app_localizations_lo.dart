@@ -733,6 +733,14 @@ class AppLocalizationsLo extends AppLocalizations {
   String get leaveFileOpenFailed => 'ເປີດໄຟລ໌ນີ້ບໍ່ໄດ້';
 
   @override
+  String get fileLinkExpired =>
+      'ລິ້ງນີ້ໝົດອາຍຸແລ້ວ. ກະລຸນາປິດ ແລ້ວເປີດອີກຄັ້ງ.';
+
+  @override
+  String get fileLinkExpiredRefresh =>
+      'ລິ້ງນີ້ໝົດອາຍຸແລ້ວ. ກະລຸນາດຶງລາຍການລົງເພື່ອໂຫຼດໃໝ່.';
+
+  @override
   String get timeOffApprovalsTab => 'ອະນຸມັດຂໍລາພັກ';
 
   @override
@@ -1301,7 +1309,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'ບໍ່ສາມາດໂຫຼດຂໍ້ມູນຄຳຮ້ອງແກ້ໄຂເວລາໄດ້.';
 
   @override
-  String get approvalsMenu => 'ອະນຸມັດ';
+  String get approvalsMenu => 'ການອະນຸມັດ';
 
   @override
   String get apprApproveConfirmTitle => 'ອະນຸມັດຄຳຮ້ອງນີ້ບໍ?';
@@ -1408,10 +1416,10 @@ class AppLocalizationsLo extends AppLocalizations {
       'ກະລຸນາອະນຸຍາດໃຫ້ແອັບໃຊ້ກ້ອງ ຫຼື ຮູບພາບ ໃນການຕັ້ງຄ່າໂທລະສັບ';
 
   @override
-  String get approvalsLeaveTab => 'ອະນຸມັດລາພັກ';
+  String get approvalsLeaveTab => 'ລາພັກ';
 
   @override
-  String get approvalsTimeCorrectionTab => 'ອະນຸມັດແກ້ໄຂເວລາ';
+  String get approvalsTimeCorrectionTab => 'ລືມລົງເວລາ';
 
   @override
   String get offsiteTitle => 'ລົງເວລານອກພື້ນທີ່';
@@ -1496,7 +1504,7 @@ class AppLocalizationsLo extends AppLocalizations {
   }
 
   @override
-  String get approvalsOffsiteTab => 'ອະນຸມັດນອກພື້ນທີ່';
+  String get approvalsOffsiteTab => 'ລົງເວລານອກພື້ນທີ່';
 
   @override
   String get offsiteHistoryEmpty => 'ບໍ່ມີຄຳຮ້ອງລົງເວລານອກພື້ນທີ່';
@@ -1696,6 +1704,11 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get leaveAllDaysOff => 'ວັນທີ່ເລືອກແມ່ນວັນພັກຂອງບໍລິສັດທັງໝົດ.';
+
+  @override
+  String leaveDayOffPicked(String date) {
+    return 'ວັນທີ $date ແມ່ນວັນພັກຂອງບໍລິສັດ. ກະລຸນາເອົາວັນນີ້ອອກກ່ອນສົ່ງ.';
+  }
 
   @override
   String get leaveDaysOffLoadFailed => 'ໂຫຼດວັນພັກຂອງບໍລິສັດບໍ່ໄດ້.';
@@ -2090,6 +2103,9 @@ class AppLocalizationsLo extends AppLocalizations {
   String get otCancelledToast => 'ຍົກເລີກຄຳຂໍໂອທີແລ້ວ';
 
   @override
+  String get otApprovedCancelledToast => 'ຍົກເລີກໂອທີແລ້ວ';
+
+  @override
   String get otPostsTitle => 'ປະກາດໂອທີ';
 
   @override
@@ -2277,4 +2293,9 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get pushItemUnavailable => 'ລາຍການນີ້ບໍ່ມີແລ້ວ ຫຼື ທ່ານບໍ່ມີສິດເບິ່ງ.';
+
+  @override
+  String leaveBalanceShortIn(String year, String remaining, String requested) {
+    return 'ວັນລາຂອງປີ $year ບໍ່ພຽງພໍ: ເຫຼືອ $remaining ວັນ, ຂໍ $requested ວັນ.';
+  }
 }
