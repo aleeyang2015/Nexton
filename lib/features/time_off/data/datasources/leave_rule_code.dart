@@ -36,9 +36,10 @@ class LeaveRuleCode {
 
   static const String _separator = '|';
 
-  /// A leave type that was deleted (or an id that is no type) is refused
-  /// with the server's general "invalid" code and this message: that refusal
-  /// has no code of its own.
+  /// A leave type that was deleted (or an id that is no type) has its own
+  /// code since 24 Nov 2026 (Nexton-Backend#342). Before that it came as the
+  /// server's general "invalid" code with this message, which is still
+  /// read the same way.
   static const String _typeNotFoundMessage = 'leave type not found';
 
   static const Set<String> _tokens = {
@@ -72,6 +73,8 @@ class LeaveRuleCode {
     switch (code) {
       case 'LEAVE_TYPE_INACTIVE':
         message = tokenTypeInactive;
+      case 'LEAVE_TYPE_NOT_FOUND':
+        message = tokenTypeNotFound;
       case 'LEAVE_GENDER_NOT_ALLOWED':
         message = tokenGenderNotAllowed;
       case 'LEAVE_GENDER_NOT_SET':

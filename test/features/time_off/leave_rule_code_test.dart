@@ -198,8 +198,27 @@ void main() {
       }
     });
 
-    test('"leave type not found" has no code of its own: told by its '
-        'message on a VALIDATION_ERROR', () {
+    test('LEAVE_TYPE_NOT_FOUND (live 24 Nov 2026, Nexton-Backend#342) is '
+        'the type-gone token, whatever its message, and keeps its code', () {
+      for (final message in const ['leave type not found', 'anything']) {
+        final failure = LeaveRuleCode.fromResponse(
+          refusal(400, 'LEAVE_TYPE_NOT_FOUND', message: message),
+        );
+        expect(failure?.message, 'leaveRuleTypeNotFound', reason: message);
+        expect(
+          failure,
+          isA<ValidationFailure>().having(
+            (f) => f.code,
+            'code',
+            'LEAVE_TYPE_NOT_FOUND',
+          ),
+        );
+        expect(LeaveRuleCode.isTypeRefused(failure!), isTrue);
+      }
+    });
+
+    test('the old answer still counts: "leave type not found" on a '
+        'VALIDATION_ERROR, told by its message', () {
       expect(
         messageOf(
           refusal(400, 'VALIDATION_ERROR', message: 'leave type not found'),
