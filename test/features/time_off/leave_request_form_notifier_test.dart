@@ -189,6 +189,40 @@ void main() {
       expect(stateOf(container).dates, [jan1]);
     });
 
+    test('a range switched to separate days while the holidays are not '
+        'known keeps its working days, the holiday among them for the check '
+        'to catch once they load', () async {
+      final container = await withTypes();
+      final form = formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setDaysOff(sundaysOff)
+        ..setRange(dec31, DateTime(2027, 1, 4))
+        ..setMode(LeaveDaysMode.separateDays);
+
+      // Sunday the 3rd is left out; 1 January is kept for now.
+      expect(stateOf(container).dates, [
+        dec31,
+        jan1,
+        DateTime(2027, 1, 2),
+        DateTime(2027, 1, 4),
+      ]);
+
+      form.setHolidays(newYear);
+      expect(LeaveFormRules.pickedHoliday(stateOf(container)), jan1);
+    });
+
+    test('a holiday picked as a separate day on a type that does not count '
+        'them is not sent, whatever the button shows', () async {
+      final container = await withTypes();
+      final form = formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setHolidays(newYear)
+        ..setDates([dec31, jan1]);
+
+      expect(await form.submit(), isFalse);
+      expect(repository.submitCalls, isEmpty);
+    });
+
     test('the holidays the form was told are kept across a reset', () async {
       final container = await withTypes();
       final form = formOf(container)

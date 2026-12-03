@@ -262,9 +262,18 @@ class LeaveRequestFormNotifier
     if (mode == LeaveDaysMode.range && state.durationType.isHalfDay) return;
 
     if (mode == LeaveDaysMode.separateDays) {
+      // The holidays not known yet (#130 H4): the days off are still left
+      // out, and a holiday kept is caught by the check once they load.
+      final start = state.rangeStart;
+      final end = state.rangeEnd;
+      final carried =
+          state.chargedDays ??
+          (start == null || end == null
+              ? null
+              : state.daysOff?.workingDaysBetween(start, end));
       state = state.copyWith(
         mode: mode,
-        dates: state.chargedDays ?? const [],
+        dates: carried ?? const [],
         rangeStart: null,
         rangeEnd: null,
         balanceRefusedYear: null,
@@ -390,6 +399,9 @@ class LeaveRequestFormNotifier
         state.isAllDaysOff ||
         // A day off picked as a separate day would be charged (#128).
         LeaveFormRules.pickedDayOff(state) != null ||
+        // So would a public holiday, on a type that does not count them
+        // (#130).
+        LeaveFormRules.pickedHoliday(state) != null ||
         !state.hasValidReturnToWorkDate) {
       return false;
     }

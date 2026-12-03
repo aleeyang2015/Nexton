@@ -36,12 +36,12 @@ typedef LeaveCalendarResult = ({
 /// greyed out then, and a range's count is left to the server.
 ///
 /// [holidays] are the company's public holidays (#130), null while not
-/// known. On a type that does not count them ([countsHolidays] false) a
-/// holiday is treated as a day off: grey, struck through, not pickable as a
-/// separate day, left out of a range's count, and that count is left to the
-/// server while they are not known. On a type that counts them a holiday is
-/// a normal day with a small mark. Either way the legend names them when
-/// the month shown has one.
+/// known. A holiday carries a small mark, and the legend names it when the
+/// month shown has one. On a type that does not count them ([countsHolidays]
+/// false) a holiday is also treated as a day off: grey, struck through, not
+/// pickable as a separate day, left out of a range's count, and that count
+/// is left to the server while they are not known. On a type that counts
+/// them it is a normal day.
 class LeaveDatesCalendarDialog extends StatefulWidget {
   const LeaveDatesCalendarDialog({
     super.key,
@@ -287,10 +287,9 @@ class _LeaveDatesCalendarDialogState extends State<LeaveDatesCalendarDialog> {
                 isSelected: (day) =>
                     _isRange ? _inPickedRange(day) : _selected.contains(day),
                 isDayOff: _isDayOff,
-                // Marked only where it is a normal day: elsewhere it is
-                // already grey like a day off.
-                isMarkedHoliday: (day) =>
-                    widget.countsHolidays && _isHoliday(day),
+                // On every type, as the legend says; on a type that does not
+                // count holidays it is also grey like a day off.
+                isMarkedHoliday: _isHoliday,
                 // A range may start, end or run across a day off; the server
                 // leaves it out. Separate days may not include one.
                 dayOffIsPickable: _isRange,
@@ -508,7 +507,7 @@ class _MonthGrid extends StatelessWidget {
   final bool Function(DateTime day) isSelected;
   final bool Function(DateTime day) isDayOff;
 
-  /// A public holiday on a type that counts them: pickable, with a mark.
+  /// A public holiday: it carries a mark, on every type.
   final bool Function(DateTime day) isMarkedHoliday;
 
   /// Whether a day off can be tapped at all: yes in a range, no among
@@ -577,8 +576,7 @@ class _DayCell extends StatelessWidget {
   final bool isToday;
   final bool dayOff;
 
-  /// A public holiday that is a normal day on this type (#130): a small mark
-  /// under the number.
+  /// A public holiday (#130): a small mark under the number.
   final bool holidayMark;
   final bool tappable;
   final bool inRange;

@@ -115,6 +115,12 @@ void main() {
     test('holidays not known: only the days off are skipped', () {
       expect(range(dec30, dec31, holidaysKnown: false).returnToWorkDate, jan1);
     });
+
+    test('days off not known: the holidays are still skipped', () {
+      final state = separate([dec31]).copyWith(daysOff: null);
+
+      expect(state.returnToWorkDate, jan2);
+    });
   });
 
   group('a holiday picked as a separate day (H1, H2, H4)', () {

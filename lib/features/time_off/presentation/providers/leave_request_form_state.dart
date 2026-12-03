@@ -232,19 +232,19 @@ class LeaveRequestFormState with _$LeaveRequestFormState {
   /// the leave that is neither a company day off nor a public holiday, on
   /// every type (#130 H3: it is about when work restarts, not what the leave
   /// costs). After a Saturday-only leave at a company closed on Sundays,
-  /// that is Monday. While the days off are not known it is simply the next
-  /// day; while the holidays are not, only the days off are skipped.
+  /// that is Monday. What is not known is not skipped: with neither list
+  /// known it is simply the next day.
   DateTime? get returnToWorkDate {
     if (returnToWorkOverride != null) return returnToWorkOverride;
 
     final last = lastLeaveDate;
     if (last == null) return null;
     final daysOff = this.daysOff;
-    if (daysOff == null) return earliestReturnToWorkDate;
     final holidays = this.holidays;
+    if (daysOff == null && holidays == null) return earliestReturnToWorkDate;
     for (var offset = 1; offset <= _returnSearchLimitDays; offset++) {
       final day = DateTime(last.year, last.month, last.day + offset);
-      if (daysOff.isDayOff(day)) continue;
+      if (daysOff != null && daysOff.isDayOff(day)) continue;
       if (holidays != null && holidays.isHoliday(day)) continue;
       return day;
     }

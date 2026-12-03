@@ -115,6 +115,8 @@ void main() {
         dayText(tester, holiday).style!.decoration,
         TextDecoration.lineThrough,
       );
+      // Marked as a holiday too, as the legend under the grid says.
+      expect(find.byKey(ValueKey('holiday-mark-$holiday')), findsOneWidget);
       expect(find.text(en.leaveHolidayLegend), findsOneWidget);
 
       await tapDay(tester, holiday);
