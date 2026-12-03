@@ -7,6 +7,7 @@ import '../../domain/entities/company_days_off.dart';
 import '../../domain/entities/leave_attachment.dart';
 import '../../domain/entities/leave_duration_type.dart';
 import '../../domain/entities/leave_request.dart';
+import '../../domain/entities/public_holidays.dart';
 
 part 'leave_request_form_state.freezed.dart';
 
@@ -56,6 +57,16 @@ class LeaveRequestFormState with _$LeaveRequestFormState {
     /// loading, or the load failed). Handed in by the form on screen
     /// (`setDaysOff`) so the counts below need nothing passed to them.
     CompanyDaysOff? daysOff,
+
+    /// The company's public holidays, or null while they are not known.
+    /// Handed in by the form on screen (`setHolidays`), as [daysOff] is
+    /// (#130).
+    PublicHolidays? holidays,
+
+    /// True when the selected leave type counts public holidays
+    /// (`include_holidays`): a holiday is then a normal day. False until a
+    /// type says otherwise, as on the server.
+    @Default(false) bool countsHolidays,
 
     /// The server refused the chosen leave type as switched off or gone.
     /// Until the user picks a type again nothing is sent, and the form does
@@ -111,15 +122,31 @@ class LeaveRequestFormState with _$LeaveRequestFormState {
 
   /// The days the request would be charged for, as far as the form can tell,
   /// sorted — or null when it cannot tell: a range whose days off are not
-  /// known. Empty when nothing is picked, or a range is all days off.
+  /// known, or whose public holidays are not known on a type that does not
+  /// count them (#130). Empty when nothing is picked, or a range is all days
+  /// off.
   List<DateTime>? get chargedDays {
     if (!isRange) return [...dates]..sort();
 
     final start = rangeStart;
     final end = rangeEnd;
     if (start == null || end == null) return const [];
-    return daysOff?.workingDaysBetween(start, end);
+    final working = daysOff?.workingDaysBetween(start, end);
+    if (working == null || countsHolidays) return working;
+    final known = holidays;
+    if (known == null) return null;
+    return [
+      for (final day in working)
+        if (!known.isHoliday(day)) day,
+    ];
   }
+
+  /// True when [day] is a day the selected type is not charged for in a
+  /// range: a company day off, or a public holiday on a type that does not
+  /// count them. False for what is not known.
+  bool isNotCharged(DateTime day) =>
+      (daysOff?.isDayOff(day) ?? false) ||
+      (!countsHolidays && (holidays?.isHoliday(day) ?? false));
 
   /// How many days the request asks for: half a day, the separate days
   /// picked, or the days of the range that are not days off. Null when that
@@ -202,16 +229,33 @@ class LeaveRequestFormState with _$LeaveRequestFormState {
   }
 
   /// When the employee is back: the date they chose, else the first day after
-  /// the leave that is not a company day off. After a Saturday-only leave at
-  /// a company closed on Sundays, that is Monday. While the days off are not
+  /// the leave that is neither a company day off nor a public holiday, on
+  /// every type (#130 H3: it is about when work restarts, not what the leave
+  /// costs). After a Saturday-only leave at a company closed on Sundays,
+  /// that is Monday. What is not known is not skipped: with neither list
   /// known it is simply the next day.
   DateTime? get returnToWorkDate {
     if (returnToWorkOverride != null) return returnToWorkOverride;
 
     final last = lastLeaveDate;
     if (last == null) return null;
-    return daysOff?.firstWorkingDayAfter(last) ?? earliestReturnToWorkDate;
+    final daysOff = this.daysOff;
+    final holidays = this.holidays;
+    if (daysOff == null && holidays == null) return earliestReturnToWorkDate;
+    for (var offset = 1; offset <= _returnSearchLimitDays; offset++) {
+      final day = DateTime(last.year, last.month, last.day + offset);
+      if (daysOff != null && daysOff.isDayOff(day)) continue;
+      if (holidays != null && holidays.isHoliday(day)) continue;
+      return day;
+    }
+    // No working day at all (every weekday off): the day after, rather than
+    // looping for ever, as `CompanyDaysOff.firstWorkingDayAfter` does.
+    return DateTime(last.year, last.month, last.day + 1);
   }
+
+  /// Longer than any real run of days off and holidays; only a company with
+  /// every weekday off reaches it.
+  static const int _returnSearchLimitDays = 366;
 
   /// The return-to-work date must fall strictly after the last leave day — you
   /// can't already be back at work on a day you're still on leave. Vacuously

@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/global_widgets.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/company_days_off.dart';
+import '../../domain/entities/public_holidays.dart';
 import '../providers/leave_request_form_state.dart';
 import 'leave_copy.dart';
 
@@ -33,6 +34,14 @@ typedef LeaveCalendarResult = ({
 ///
 /// [daysOff] is null while the company's days off are not known. Nothing is
 /// greyed out then, and a range's count is left to the server.
+///
+/// [holidays] are the company's public holidays (#130), null while not
+/// known. A holiday carries a small mark, and the legend names it when the
+/// month shown has one. On a type that does not count them ([countsHolidays]
+/// false) a holiday is also treated as a day off: grey, struck through, not
+/// pickable as a separate day, left out of a range's count, and that count
+/// is left to the server while they are not known. On a type that counts
+/// them it is a normal day.
 class LeaveDatesCalendarDialog extends StatefulWidget {
   const LeaveDatesCalendarDialog({
     super.key,
@@ -42,6 +51,8 @@ class LeaveDatesCalendarDialog extends StatefulWidget {
     this.initialRangeStart,
     this.initialRangeEnd,
     this.daysOff,
+    this.holidays,
+    this.countsHolidays = false,
   });
 
   final LeaveDaysMode mode;
@@ -50,6 +61,8 @@ class LeaveDatesCalendarDialog extends StatefulWidget {
   final DateTime? initialRangeEnd;
   final bool halfDay;
   final CompanyDaysOff? daysOff;
+  final PublicHolidays? holidays;
+  final bool countsHolidays;
 
   /// Opens the dialog and resolves to what was confirmed, or null on cancel.
   static Future<LeaveCalendarResult?> show(
@@ -60,6 +73,8 @@ class LeaveDatesCalendarDialog extends StatefulWidget {
     DateTime? initialRangeStart,
     DateTime? initialRangeEnd,
     CompanyDaysOff? daysOff,
+    PublicHolidays? holidays,
+    bool countsHolidays = false,
   }) {
     return showDialog<LeaveCalendarResult>(
       context: context,
@@ -70,6 +85,8 @@ class LeaveDatesCalendarDialog extends StatefulWidget {
         initialRangeStart: initialRangeStart,
         initialRangeEnd: initialRangeEnd,
         daysOff: daysOff,
+        holidays: holidays,
+        countsHolidays: countsHolidays,
       ),
     );
   }
@@ -120,7 +137,13 @@ class _LeaveDatesCalendarDialogState extends State<LeaveDatesCalendarDialog> {
     _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
   });
 
-  bool _isDayOff(DateTime day) => widget.daysOff?.isDayOff(day) ?? false;
+  bool _isHoliday(DateTime day) => widget.holidays?.isHoliday(day) ?? false;
+
+  /// A day the pick is not charged for: a company day off, or a holiday on
+  /// a type that does not count holidays. Grey and not pickable alone.
+  bool _isDayOff(DateTime day) =>
+      (widget.daysOff?.isDayOff(day) ?? false) ||
+      (!widget.countsHolidays && _isHoliday(day));
 
   /// The range as it stands: null until a first day is tapped; one day long
   /// until the second tap.
@@ -180,7 +203,11 @@ class _LeaveDatesCalendarDialogState extends State<LeaveDatesCalendarDialog> {
 
     final range = _range;
     if (range == null) return 0;
-    return widget.daysOff?.workingDaysBetween(range.start, range.end).length;
+    final working = widget.daysOff?.workingDaysBetween(range.start, range.end);
+    if (working == null || widget.countsHolidays) return working?.length;
+    final holidays = widget.holidays;
+    if (holidays == null) return null;
+    return working.where((day) => !holidays.isHoliday(day)).length;
   }
 
   void _confirm() {
@@ -260,6 +287,9 @@ class _LeaveDatesCalendarDialogState extends State<LeaveDatesCalendarDialog> {
                 isSelected: (day) =>
                     _isRange ? _inPickedRange(day) : _selected.contains(day),
                 isDayOff: _isDayOff,
+                // On every type, as the legend says; on a type that does not
+                // count holidays it is also grey like a day off.
+                isMarkedHoliday: _isHoliday,
                 // A range may start, end or run across a day off; the server
                 // leaves it out. Separate days may not include one.
                 dayOffIsPickable: _isRange,
@@ -268,6 +298,10 @@ class _LeaveDatesCalendarDialogState extends State<LeaveDatesCalendarDialog> {
               if (widget.daysOff != null) ...[
                 heightBx(h: 8),
                 const _DayOffLegend(),
+              ],
+              if (widget.holidays?.hasHolidayIn(_visibleMonth) ?? false) ...[
+                heightBx(h: 4),
+                const _HolidayLegend(),
               ],
               heightBx(h: 12),
               Center(
@@ -336,6 +370,46 @@ class _DayOffLegend extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The holiday mark and "Public holiday", under the grid: shown when the
+/// month on screen has a holiday (#130).
+class _HolidayLegend extends StatelessWidget {
+  const _HolidayLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Row(
+      children: [
+        const _HolidayDot(),
+        widthBx(w: 6),
+        Flexible(
+          child: customText(
+            l10n.leaveHolidayLegend,
+            fontSize: 12,
+            color: AppColors.subTitle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The small mark a public holiday carries.
+class _HolidayDot extends StatelessWidget {
+  const _HolidayDot({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 6,
+    height: 6,
+    decoration: const BoxDecoration(
+      color: AppColors.warning,
+      shape: BoxShape.circle,
+    ),
+  );
 }
 
 /// The "‹ Sep 2026 ›" month switcher. Arrows grey out at the range ends.
@@ -433,6 +507,9 @@ class _MonthGrid extends StatelessWidget {
   final bool Function(DateTime day) isSelected;
   final bool Function(DateTime day) isDayOff;
 
+  /// A public holiday: it carries a mark, on every type.
+  final bool Function(DateTime day) isMarkedHoliday;
+
   /// Whether a day off can be tapped at all: yes in a range, no among
   /// separate days (except to remove one already picked).
   final bool dayOffIsPickable;
@@ -444,6 +521,7 @@ class _MonthGrid extends StatelessWidget {
     required this.lastDate,
     required this.isSelected,
     required this.isDayOff,
+    required this.isMarkedHoliday,
     required this.dayOffIsPickable,
     required this.onTapDay,
   });
@@ -476,6 +554,7 @@ class _MonthGrid extends StatelessWidget {
       selected: selected,
       isToday: today == date,
       dayOff: dayOff,
+      holidayMark: isMarkedHoliday(date),
       // Inside the pickable span, and not a day off that separate days must
       // leave alone. One already picked can still be tapped, to remove it.
       tappable: inSpan && (!dayOff || dayOffIsPickable || selected),
@@ -496,6 +575,9 @@ class _DayCell extends StatelessWidget {
   final bool selected;
   final bool isToday;
   final bool dayOff;
+
+  /// A public holiday (#130): a small mark under the number.
+  final bool holidayMark;
   final bool tappable;
   final bool inRange;
   final ValueChanged<DateTime> onTap;
@@ -505,6 +587,7 @@ class _DayCell extends StatelessWidget {
     required this.selected,
     required this.isToday,
     required this.dayOff,
+    this.holidayMark = false,
     required this.tappable,
     required this.inRange,
     required this.onTap,
@@ -537,16 +620,26 @@ class _DayCell extends StatelessWidget {
               ? Border.all(color: AppColors.primary)
               : null,
         ),
-        child: Text(
-          '${date.day}',
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
-            color: color,
-            decoration: dayOff ? TextDecoration.lineThrough : null,
-            decorationColor: color,
-          ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Text(
+              '${date.day}',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
+                color: color,
+                decoration: dayOff ? TextDecoration.lineThrough : null,
+                decorationColor: color,
+              ),
+            ),
+            if (holidayMark)
+              Positioned(
+                bottom: 3,
+                child: _HolidayDot(key: ValueKey('holiday-mark-$date')),
+              ),
+          ],
         ),
       ),
     );

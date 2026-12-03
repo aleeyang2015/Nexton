@@ -3161,7 +3161,7 @@ abstract class AppLocalizations {
   /// No description provided for @leaveAllDaysOff.
   ///
   /// In en, this message translates to:
-  /// **'Every day you picked is a company day off.'**
+  /// **'Every day you picked is a day off.'**
   String get leaveAllDaysOff;
 
   /// No description provided for @leaveDayOffPicked.
@@ -3175,6 +3175,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load the company\'s days off.'**
   String get leaveDaysOffLoadFailed;
+
+  /// No description provided for @leaveRangeSkipsHolidays.
+  ///
+  /// In en, this message translates to:
+  /// **'Company days off and public holidays are not counted.'**
+  String get leaveRangeSkipsHolidays;
+
+  /// No description provided for @leaveHolidayLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Public holiday'**
+  String get leaveHolidayLegend;
+
+  /// No description provided for @leaveHolidayPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} is a public holiday. Remove it to send.'**
+  String leaveHolidayPicked(String date);
+
+  /// No description provided for @leaveHolidaysLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the public holidays.'**
+  String get leaveHolidaysLoadFailed;
 
   /// No description provided for @leavePickRangeStart.
   ///

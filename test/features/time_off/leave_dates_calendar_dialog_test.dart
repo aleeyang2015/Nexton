@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:next_on/features/time_off/domain/entities/company_days_off.dart';
+import 'package:next_on/features/time_off/domain/entities/public_holidays.dart';
 import 'package:next_on/features/time_off/presentation/providers/leave_request_form_state.dart';
 import 'package:next_on/features/time_off/presentation/widgets/leave_dates_calendar_dialog.dart';
 import 'package:next_on/l10n/generated/app_localizations.dart';
@@ -40,6 +41,10 @@ void main() {
     DateTime? rangeStart,
     DateTime? rangeEnd,
     bool halfDay = false,
+    // Known and empty unless a test says otherwise: a range's count needs
+    // the holidays as well as the days off (#130).
+    PublicHolidays? holidays = PublicHolidays.none,
+    bool countsHolidays = false,
   }) async {
     result = null;
     closed = false;
@@ -63,6 +68,8 @@ void main() {
                 initialRangeEnd: rangeEnd,
                 halfDay: halfDay,
                 daysOff: daysOff,
+                holidays: holidays,
+                countsHolidays: countsHolidays,
               );
               closed = true;
             },
@@ -88,6 +95,125 @@ void main() {
 
   Text dayText(WidgetTester tester, DateTime day) =>
       tester.widget<Text>(find.text('${day.day}'));
+
+  group('public holidays (#130)', () {
+    // The Wednesday after the second Sunday: a working day made a holiday.
+    final holiday = DateTime(sunday.year, sunday.month, sunday.day + 3);
+    final holidays = PublicHolidays([
+      PublicHoliday(name: 'Holiday', date: holiday, isRecurring: false),
+    ]);
+
+    testWidgets('on a type that does not count holidays, a holiday is grey, '
+        'struck through and cannot be picked (H1)', (tester) async {
+      await open(
+        tester,
+        mode: LeaveDaysMode.separateDays,
+        holidays: holidays,
+      );
+
+      expect(
+        dayText(tester, holiday).style!.decoration,
+        TextDecoration.lineThrough,
+      );
+      // Marked as a holiday too, as the legend under the grid says.
+      expect(find.byKey(ValueKey('holiday-mark-$holiday')), findsOneWidget);
+      expect(find.text(en.leaveHolidayLegend), findsOneWidget);
+
+      await tapDay(tester, holiday);
+      await tapDay(tester, monday);
+      await confirm(tester);
+
+      expect(result!.dates, [monday]);
+    });
+
+    testWidgets('a half day cannot be put on it either', (tester) async {
+      await open(
+        tester,
+        mode: LeaveDaysMode.separateDays,
+        holidays: holidays,
+        halfDay: true,
+      );
+
+      await tapDay(tester, holiday);
+      await confirm(tester);
+
+      expect(result!.dates, isEmpty);
+    });
+
+    testWidgets('a range leaves it out of the count', (tester) async {
+      await open(tester, mode: LeaveDaysMode.range, holidays: holidays);
+
+      // Monday to Wednesday: Monday and Tuesday; Wednesday is the holiday.
+      await tapDay(tester, monday);
+      await tapDay(tester, holiday);
+
+      expect(find.text('2 days'), findsOneWidget);
+    });
+
+    testWidgets('on a type that counts holidays, it can be picked, is '
+        'counted, and still carries the holiday mark (H2)', (tester) async {
+      await open(
+        tester,
+        mode: LeaveDaysMode.separateDays,
+        holidays: holidays,
+        countsHolidays: true,
+      );
+
+      expect(dayText(tester, holiday).style!.decoration, isNull);
+      expect(find.byKey(ValueKey('holiday-mark-$holiday')), findsOneWidget);
+      expect(find.text(en.leaveHolidayLegend), findsOneWidget);
+
+      await tapDay(tester, holiday);
+      await confirm(tester);
+
+      expect(result!.dates, [holiday]);
+    });
+
+    testWidgets('a range on that type counts it', (tester) async {
+      await open(
+        tester,
+        mode: LeaveDaysMode.range,
+        holidays: holidays,
+        countsHolidays: true,
+      );
+
+      await tapDay(tester, monday);
+      await tapDay(tester, holiday);
+
+      expect(find.text('3 days'), findsOneWidget);
+    });
+
+    testWidgets('a month with no holiday shows no holiday legend', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        mode: LeaveDaysMode.separateDays,
+        holidays: PublicHolidays([
+          PublicHoliday(
+            name: 'Elsewhere',
+            date: DateTime(today.year - 1, 6, 1),
+            isRecurring: false,
+          ),
+        ]),
+      );
+
+      expect(find.text(en.leaveHolidayLegend), findsNothing);
+    });
+
+    testWidgets('holidays not known: nothing is marked, and a range on a type '
+        'that does not count them leaves its count to the server (H4)', (
+      tester,
+    ) async {
+      await open(tester, mode: LeaveDaysMode.range, holidays: null);
+
+      await tapDay(tester, monday);
+      await tapDay(tester, holiday);
+
+      expect(find.text(en.leaveRangeCountByServer), findsOneWidget);
+      expect(find.text(en.leaveHolidayLegend), findsNothing);
+    });
+  });
 
   group('separate days', () {
     testWidgets('a company day off cannot be tapped', (tester) async {

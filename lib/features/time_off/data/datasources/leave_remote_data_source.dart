@@ -11,6 +11,8 @@ import '../../domain/entities/leave_request.dart';
 import '../../domain/entities/leave_request_draft.dart';
 import '../../domain/entities/leave_status.dart';
 import '../../domain/entities/leave_type.dart';
+import '../../domain/entities/public_holidays.dart';
+import '../models/holiday_model.dart';
 import '../models/leave_balance_model.dart';
 import '../models/leave_draft_body.dart';
 import '../models/leave_request_model.dart';
@@ -26,6 +28,9 @@ abstract class LeaveRemoteDataSource {
 
   /// The company's days off, read to the last page.
   Future<CompanyDaysOff> restDays();
+
+  /// The company's public holidays: one call, the whole list (#130).
+  Future<PublicHolidays> holidays();
   Future<List<LeaveBalance>> balances(int year);
   /// One page of the caller's requests for [query], newest first. [cursor]
   /// is the last page's `nextCursor`; leave it out for the first page.
@@ -122,6 +127,18 @@ class LeaveRemoteDataSourceImpl implements LeaveRemoteDataSource {
     }
 
     return CompanyDaysOff(rules);
+  }
+
+  /// Not paged on the server: `data` is the whole list, oldest first. No
+  /// `year` is sent (see [LeavePaths.holidays]).
+  @override
+  Future<PublicHolidays> holidays() async {
+    final response = await _client.get<dynamic>(LeavePaths.holidays);
+    return PublicHolidays(
+      ApiEnvelope.unwrapList(
+        response.data,
+      ).map(HolidayModel.fromJson).whereType<PublicHoliday>().toList(),
+    );
   }
 
   /// A stop for a `total_pages` that is wrong, so a bad answer cannot keep

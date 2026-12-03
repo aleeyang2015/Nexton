@@ -21,6 +21,7 @@ class LeaveTypeModel {
       requiresAttachment: LeaveJson.boolOf(json['requires_attachment']),
       allowNegativeBalance: LeaveJson.boolOf(json['allow_negative_balance']),
       isPaid: LeaveJson.boolOf(json['is_paid'], fallback: true),
+      includeHolidays: LeaveJson.boolOf(json['include_holidays']),
     );
   }
 }

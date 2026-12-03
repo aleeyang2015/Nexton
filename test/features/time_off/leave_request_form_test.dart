@@ -13,6 +13,7 @@ import 'package:next_on/features/time_off/domain/entities/leave_balance.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_duration_type.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_request.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_type.dart';
+import 'package:next_on/features/time_off/domain/entities/public_holidays.dart';
 import 'package:next_on/features/time_off/presentation/providers/company_days_off_notifier.dart';
 import 'package:next_on/features/time_off/presentation/providers/leave_history_notifier.dart';
 import 'package:next_on/features/time_off/presentation/providers/leave_request_form_notifier.dart';
@@ -933,6 +934,132 @@ void main() {
     });
   });
 
+  group('public holidays (#130)', () {
+    // 1 January 2027 is a Friday and a holiday; the 2nd a Saturday; the 3rd
+    // a Sunday, a company day off.
+    final dec30 = DateTime(2026, 12, 30);
+    final jan1 = DateTime(2027, 1, 1);
+    final jan2 = DateTime(2027, 1, 2);
+    final newYear = PublicHolidays([
+      PublicHoliday(name: 'New Year', date: jan1, isRecurring: true),
+    ]);
+    final maternity = sampleLeaveType(
+      id: 'lt-maternity',
+      code: 'maternity',
+      name: 'Maternity Leave',
+      nameLo: 'ລາເກີດລູກ',
+      includeHolidays: true,
+    );
+
+    setUp(() {
+      repository
+        ..companyDaysOffResult = const Result.success(sundaysOff)
+        ..publicHolidaysResult = Result.success(newYear)
+        ..leaveTypesResult = Result.success([annual, maternity])
+        ..balancesByYear[2027] = Result.success([
+          sampleLeaveBalance(remainingDays: 6),
+          sampleLeaveBalance(leaveTypeId: 'lt-maternity', remainingDays: 90),
+        ])
+        ..balancesByYear[2026] = Result.success([
+          sampleLeaveBalance(remainingDays: 6),
+          sampleLeaveBalance(leaveTypeId: 'lt-maternity', remainingDays: 90),
+        ]);
+    });
+
+    testWidgets('a range over New Year on a type that does not count holidays '
+        'is 3 days; on one that does, 4', (tester) async {
+      await pumpForm(tester);
+
+      form().setRange(dec30, jan2);
+      await tester.pump();
+      expect(find.textContaining('3 days'), findsOneWidget);
+      expect(find.text(en.leaveRangeSkipsHolidays), findsOneWidget);
+
+      form().setLeaveType('lt-maternity');
+      await tester.pump();
+      expect(find.textContaining('4 days'), findsOneWidget);
+      expect(find.text(en.leaveRangeSkipsDaysOff), findsOneWidget);
+    });
+
+    testWidgets('a holiday picked on a type that counts holidays, then the '
+        'type switched to one that does not: Submit is off and the holiday '
+        'is named', (tester) async {
+      await pumpForm(tester);
+      form()
+        ..setLeaveType('lt-maternity')
+        ..setMode(LeaveDaysMode.separateDays)
+        ..setDates([jan1]);
+      // 2027's balance loads.
+      await tester.pump();
+      await tester.pump();
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+
+      form().setLeaveType('lt-annual');
+      await tester.pump();
+
+      expect(find.text(en.leaveHolidayPicked('1 Jan 2027')), findsOneWidget);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isFalse);
+    });
+
+    testWidgets('the holidays cannot load: a warning with Retry, and a range '
+        'still sends, its count left to the server (H4)', (tester) async {
+      repository.publicHolidaysResult = const Result.failure(
+        Failure.network(message: 'offline'),
+      );
+      await pumpForm(tester);
+
+      form().setRange(dec30, jan2);
+      await tester.pump();
+
+      expect(find.text(en.leaveHolidaysLoadFailed), findsOneWidget);
+      expect(find.text(en.retry), findsOneWidget);
+      expect(find.text(en.leaveRangeCountByServer), findsOneWidget);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+    });
+
+    testWidgets('a holiday picked as a separate day while they could not '
+        'load: once Retry loads them, Submit is off (H4)', (tester) async {
+      repository.publicHolidaysResult = const Result.failure(
+        Failure.network(message: 'offline'),
+      );
+      await pumpForm(tester);
+      form()
+        ..setMode(LeaveDaysMode.separateDays)
+        ..setDates([dec30, jan1]);
+      // 2027's balance loads.
+      await tester.pump();
+      await tester.pump();
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
+
+      repository.publicHolidaysResult = Result.success(newYear);
+      await tester.tap(find.text(en.retry));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(en.leaveHolidaysLoadFailed), findsNothing);
+      expect(find.text(en.leaveHolidayPicked('1 Jan 2027')), findsOneWidget);
+      expect(submitEnabled(tester, en.leaveRequestSubmit), isFalse);
+    });
+
+    testWidgets('editing a request that already has the holiday, same type, '
+        'reason only: it saves', (tester) async {
+      repository.balancesByYear[2027] = Result.success([
+        sampleLeaveBalance(remainingDays: 0),
+      ]);
+      form('req-7').seed(
+        sampleLeaveRequest(
+          id: 'req-7',
+          leaveType: annual,
+          requestDays: [jan1],
+          reason: 'Trip',
+        ),
+      );
+      await pumpForm(tester, requestId: 'req-7');
+
+      expect(submitEnabled(tester, en.leaveEditAction), isTrue);
+    });
+  });
+
   group('company days off', () {
     // 2026-11-20 is a Friday; the 22nd a Sunday; the 23rd a Monday.
     final friday = DateTime(2026, 11, 20);
@@ -951,7 +1078,8 @@ void main() {
     });
 
     testWidgets('a range Friday to Monday at a company closed on Sundays '
-        'shows 3 days, and says days off are not counted', (tester) async {
+        'shows 3 days, and says days off and public holidays are not '
+        'counted (#130)', (tester) async {
       repository.companyDaysOffResult = const Result.success(sundaysOff);
       await pumpForm(tester);
 
@@ -959,7 +1087,7 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('3 days'), findsOneWidget);
-      expect(find.text(en.leaveRangeSkipsDaysOff), findsOneWidget);
+      expect(find.text(en.leaveRangeSkipsHolidays), findsOneWidget);
       expect(submitEnabled(tester, en.leaveRequestSubmit), isTrue);
     });
 

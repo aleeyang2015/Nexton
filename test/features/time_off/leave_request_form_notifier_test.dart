@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:next_on/core/errors/failure.dart';
 import 'package:next_on/core/utils/result.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_duration_type.dart';
+import 'package:next_on/features/time_off/domain/entities/public_holidays.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_type.dart';
 import 'package:next_on/core/upload/domain/local_file.dart';
 import 'package:next_on/core/upload/upload_providers.dart';
@@ -122,6 +123,117 @@ void main() {
         ..removeDate(DateTime(2026, 11, 18));
 
       expect(stateOf(container).dates, [DateTime(2026, 11, 19)]);
+    });
+  });
+
+  group('public holidays (#130)', () {
+    // 1 January 2027 is a Friday and a holiday; the 2nd is a Saturday.
+    final dec31 = DateTime(2026, 12, 31);
+    final jan1 = DateTime(2027, 1, 1);
+    final newYear = PublicHolidays([
+      PublicHoliday(name: 'New Year', date: jan1, isRecurring: true),
+    ]);
+
+    Future<ProviderContainer> withTypes() async {
+      repository.leaveTypesResult = Result.success([
+        sampleLeaveType(allowHalfDay: true),
+        sampleLeaveType(
+          id: 'lt-maternity',
+          allowHalfDay: true,
+          includeHolidays: true,
+        ),
+      ]);
+      final container = containerWith();
+      await container.read(leaveTypesNotifierProvider.future);
+      return container;
+    }
+
+    test('picking a type tells the form whether it counts holidays', () async {
+      final container = await withTypes();
+      final form = formOf(container)..setLeaveType('lt-maternity');
+      expect(stateOf(container).countsHolidays, isTrue);
+
+      form.setLeaveType('lt-annual');
+      expect(stateOf(container).countsHolidays, isFalse);
+    });
+
+    test('setCountsHolidays sets it, for a type that was not known when it '
+        'was picked', () {
+      final container = containerWith();
+      formOf(container).setCountsHolidays(true);
+
+      expect(stateOf(container).countsHolidays, isTrue);
+    });
+
+    test('a half day keeps the first day that is not a holiday, on a type '
+        'that does not count them', () async {
+      final container = await withTypes();
+      formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setHolidays(newYear)
+        ..setDates([jan1, DateTime(2027, 1, 4)])
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container).dates, [DateTime(2027, 1, 4)]);
+    });
+
+    test('on a type that counts holidays the holiday is a normal first day',
+        () async {
+      final container = await withTypes();
+      formOf(container)
+        ..setLeaveType('lt-maternity')
+        ..setHolidays(newYear)
+        ..setDates([jan1, DateTime(2027, 1, 4)])
+        ..setDurationType(LeaveDurationType.firstHalf);
+
+      expect(stateOf(container).dates, [jan1]);
+    });
+
+    test('a range switched to separate days while the holidays are not '
+        'known keeps its working days, the holiday among them for the check '
+        'to catch once they load', () async {
+      final container = await withTypes();
+      final form = formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setDaysOff(sundaysOff)
+        ..setRange(dec31, DateTime(2027, 1, 4))
+        ..setMode(LeaveDaysMode.separateDays);
+
+      // Sunday the 3rd is left out; 1 January is kept for now.
+      expect(stateOf(container).dates, [
+        dec31,
+        jan1,
+        DateTime(2027, 1, 2),
+        DateTime(2027, 1, 4),
+      ]);
+
+      form.setHolidays(newYear);
+      expect(LeaveFormRules.pickedHoliday(stateOf(container)), jan1);
+    });
+
+    test('a holiday picked as a separate day on a type that does not count '
+        'them is not sent, whatever the button shows', () async {
+      final container = await withTypes();
+      final form = formOf(container)
+        ..setLeaveType('lt-annual')
+        ..setHolidays(newYear)
+        ..setDates([dec31, jan1]);
+
+      expect(await form.submit(), isFalse);
+      expect(repository.submitCalls, isEmpty);
+    });
+
+    test('the holidays the form was told are kept across a reset', () async {
+      final container = await withTypes();
+      final form = formOf(container)
+        ..setHolidays(newYear)
+        ..setLeaveType('lt-annual')
+        ..setDates([dec31]);
+
+      await form.submit();
+
+      expect(stateOf(container).holidays, newYear);
+      expect(stateOf(container).hasDays, isFalse);
     });
   });
 
@@ -929,10 +1041,17 @@ void main() {
 
     /// A container whose form has been told the company is closed on
     /// Sundays, as the form on screen tells it.
+    /// Closed on Sundays, with no public holidays: known, so a range is
+    /// counted (#130 leaves a range uncounted while the holidays are not
+    /// known, on a type that does not count them).
     Future<ProviderContainer> closedOnSundays() async {
       final container = containerWith();
-      formOf(container).setDaysOff(sundaysOff);
-      formOf(container, 'req-7').setDaysOff(sundaysOff);
+      formOf(container)
+        ..setDaysOff(sundaysOff)
+        ..setHolidays(PublicHolidays.none);
+      formOf(container, 'req-7')
+        ..setDaysOff(sundaysOff)
+        ..setHolidays(PublicHolidays.none);
       return container;
     }
 

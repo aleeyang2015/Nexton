@@ -717,12 +717,19 @@
   "leaveRangeSkipsDaysOff": "Company days off are not counted.",
   "leaveRangeCountByServer": "The server counts the days when you send.",
   "leaveDayOffLegend": "Company day off",
-  "leaveAllDaysOff": "Every day you picked is a company day off.",
+  "leaveAllDaysOff": "Every day you picked is a day off.",
   "leaveDayOffPicked": "{date} is a company day off. Remove it to send.",
   "@leaveDayOffPicked": {
     "placeholders": {"date": {"type": "String"}}
   },
   "leaveDaysOffLoadFailed": "Could not load the company's days off.",
+  "leaveRangeSkipsHolidays": "Company days off and public holidays are not counted.",
+  "leaveHolidayLegend": "Public holiday",
+  "leaveHolidayPicked": "{date} is a public holiday. Remove it to send.",
+  "@leaveHolidayPicked": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+  "leaveHolidaysLoadFailed": "Could not load the public holidays.",
   "leavePickRangeStart": "Pick the first day",
   "leavePickRangeEnd": "Pick the last day",
   "leaveChanged": "This leave just changed. It has been reloaded; please check and try again.",

@@ -729,6 +729,77 @@ void main() {
     });
   });
 
+  group('holidays (#130)', () {
+    test('asks /core_hr/holidays once, with no year, and reads the list',
+        () async {
+      adapter.body = {
+        'success': true,
+        'data': [
+          {
+            'id': 'h-1',
+            'name': 'New Year',
+            'name_lo': 'ປີໃໝ່ສາກົນ',
+            'date': '2027-01-01',
+            'is_recurring': true,
+          },
+          {
+            'id': 'h-2',
+            'name': 'One-off',
+            'date': '2026-12-30T00:00:00Z',
+            'is_recurring': false,
+            'year': 2026,
+          },
+        ],
+      };
+
+      final holidays = await source.holidays();
+
+      expect(adapter.requests, hasLength(1));
+      expect(adapter.lastRequest!.path, '/core_hr/holidays');
+      // `?year=` filters on a column that may be empty: never sent.
+      expect(adapter.lastRequest!.queryParameters, isEmpty);
+      expect(holidays.holidays, hasLength(2));
+      expect(holidays.isHoliday(DateTime(2028, 1, 1)), isTrue);
+      // The calendar day as written, never shifted by a time zone.
+      expect(holidays.isHoliday(DateTime(2026, 12, 30)), isTrue);
+      expect(holidays.isHoliday(DateTime(2026, 12, 31)), isFalse);
+    });
+
+    test('a row with no date, or one that is not a real date, is left out',
+        () async {
+      adapter.body = {
+        'success': true,
+        'data': [
+          {'id': 'h-1', 'name': 'No date', 'is_recurring': false},
+          {'id': 'h-2', 'name': 'Bad', 'date': '2027-02-30'},
+          {'id': 'h-3', 'name': 'Text', 'date': 'soon'},
+          {'id': 'h-4', 'name': 'Good', 'date': '2027-04-14'},
+        ],
+      };
+
+      final holidays = await source.holidays();
+
+      expect(holidays.holidays, hasLength(1));
+      expect(holidays.isHoliday(DateTime(2027, 4, 14)), isTrue);
+      // 30 February is not rolled over into March.
+      expect(holidays.isHoliday(DateTime(2027, 3, 2)), isFalse);
+    });
+
+    test('a failed load fails, through the repository: never "no holidays"',
+        () async {
+      adapter
+        ..status = 500
+        ..body = {
+          'success': false,
+          'error': {'code': 'INTERNAL_ERROR', 'message': 'boom'},
+        };
+
+      final result = await LeaveRepositoryImpl(remote: source).publicHolidays();
+
+      expect(result.isFailure, isTrue);
+    });
+  });
+
   group('restDays', () {
     Map<String, dynamic> row(String type, String value) => {
       'id': 'rd-$value',

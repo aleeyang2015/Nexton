@@ -32,6 +32,11 @@ class LeaveType extends Equatable {
   final bool allowNegativeBalance;
   final bool isPaid;
 
+  /// True when HR set the type to count public holidays: a holiday inside
+  /// its leave is then a normal day, charged in a range and pickable as a
+  /// separate day. Off by default, as the server's column (#130).
+  final bool includeHolidays;
+
   const LeaveType({
     required this.id,
     required this.code,
@@ -46,6 +51,7 @@ class LeaveType extends Equatable {
     this.requiresAttachment = false,
     this.allowNegativeBalance = false,
     this.isPaid = true,
+    this.includeHolidays = false,
   });
 
   @override
@@ -63,5 +69,6 @@ class LeaveType extends Equatable {
     requiresAttachment,
     allowNegativeBalance,
     isPaid,
+    includeHolidays,
   ];
 }

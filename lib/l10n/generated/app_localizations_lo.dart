@@ -1703,7 +1703,7 @@ class AppLocalizationsLo extends AppLocalizations {
   String get leaveDayOffLegend => 'ວັນພັກຂອງບໍລິສັດ';
 
   @override
-  String get leaveAllDaysOff => 'ວັນທີ່ເລືອກແມ່ນວັນພັກຂອງບໍລິສັດທັງໝົດ.';
+  String get leaveAllDaysOff => 'ວັນທີ່ເລືອກແມ່ນວັນພັກທັງໝົດ.';
 
   @override
   String leaveDayOffPicked(String date) {
@@ -1712,6 +1712,21 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get leaveDaysOffLoadFailed => 'ໂຫຼດວັນພັກຂອງບໍລິສັດບໍ່ໄດ້.';
+
+  @override
+  String get leaveRangeSkipsHolidays =>
+      'ບໍ່ນັບວັນພັກຂອງບໍລິສັດ ແລະ ວັນພັກລັດຖະການ.';
+
+  @override
+  String get leaveHolidayLegend => 'ວັນພັກລັດຖະການ';
+
+  @override
+  String leaveHolidayPicked(String date) {
+    return 'ວັນທີ $date ແມ່ນວັນພັກລັດຖະການ. ກະລຸນາເອົາວັນນີ້ອອກກ່ອນສົ່ງ.';
+  }
+
+  @override
+  String get leaveHolidaysLoadFailed => 'ໂຫຼດວັນພັກລັດຖະການບໍ່ໄດ້.';
 
   @override
   String get leavePickRangeStart => 'ເລືອກວັນທຳອິດ';

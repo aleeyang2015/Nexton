@@ -14,6 +14,7 @@ import 'domain/usecases/get_leave_balances_usecase.dart';
 import 'domain/usecases/get_leave_history_usecase.dart';
 import 'domain/usecases/get_leave_request_detail_usecase.dart';
 import 'domain/usecases/get_pending_leave_request_usecase.dart';
+import 'domain/usecases/get_public_holidays_usecase.dart';
 import 'domain/usecases/get_leave_types_usecase.dart';
 import 'domain/usecases/reject_leave_step_usecase.dart';
 import 'domain/usecases/submit_leave_request_usecase.dart';
@@ -33,6 +34,10 @@ final leaveRepositoryProvider = Provider<LeaveRepository>((ref) {
 
 final getCompanyDaysOffUseCaseProvider = Provider<GetCompanyDaysOffUseCase>(
   (ref) => GetCompanyDaysOffUseCase(ref.watch(leaveRepositoryProvider)),
+);
+
+final getPublicHolidaysUseCaseProvider = Provider<GetPublicHolidaysUseCase>(
+  (ref) => GetPublicHolidaysUseCase(ref.watch(leaveRepositoryProvider)),
 );
 
 final getLeaveTypesUseCaseProvider = Provider<GetLeaveTypesUseCase>(

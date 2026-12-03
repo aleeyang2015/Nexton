@@ -16,6 +16,7 @@ import '../../domain/entities/leave_balance.dart';
 import '../../domain/entities/leave_duration_type.dart';
 import '../../domain/entities/leave_type.dart';
 import '../providers/company_days_off_notifier.dart';
+import '../providers/public_holidays_notifier.dart';
 import '../providers/leave_balances_notifier.dart';
 import '../providers/leave_form_rules.dart';
 import '../providers/leave_request_form_notifier.dart';
@@ -75,9 +76,9 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
     // login is never counted by the last one's company.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _notifier.setDaysOff(
-        ref.read(companyDaysOffNotifierProvider).valueOrNull,
-      );
+      _notifier
+        ..setDaysOff(ref.read(companyDaysOffNotifierProvider).valueOrNull)
+        ..setHolidays(ref.read(publicHolidaysNotifierProvider).valueOrNull);
     });
   }
 
@@ -117,6 +118,8 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
       initialRangeEnd: current.rangeEnd,
       halfDay: current.durationType.isHalfDay,
       daysOff: current.daysOff,
+      holidays: current.holidays,
+      countsHolidays: current.countsHolidays,
     );
     if (picked == null) return;
 
@@ -156,6 +159,9 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
     LeaveFormBlock.dayOffPicked => l10n.leaveDayOffPicked(
       LeaveCopy.shortDate(l10n, LeaveFormRules.pickedDayOff(state)!),
     ),
+    LeaveFormBlock.holidayPicked => l10n.leaveHolidayPicked(
+      LeaveCopy.shortDate(l10n, LeaveFormRules.pickedHoliday(state)!),
+    ),
   };
 
   /// "ແນບໄຟລ໌": the camera, the gallery, or an image or PDF file
@@ -192,6 +198,13 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
     );
     ref.listen(companyDaysOffNotifierProvider, (_, next) {
       _notifier.setDaysOff(next.valueOrNull);
+    });
+    // The public holidays, the same way (#130).
+    final holidaysFailed = ref.watch(
+      publicHolidaysNotifierProvider.select((value) => value.hasError),
+    );
+    ref.listen(publicHolidaysNotifierProvider, (_, next) {
+      _notifier.setHolidays(next.valueOrNull);
     });
     // Each leave day is charged to its own year, so the form reads the
     // balance of every year the request touches: two for a leave across the
@@ -277,6 +290,15 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
       });
     }
 
+    // Whether the type counts public holidays is read when it is picked; a
+    // type picked before the list loaded (an edit) learns it here.
+    final countsHolidays = selectedType?.includeHolidays;
+    if (countsHolidays != null && countsHolidays != state.countsHolidays) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _notifier.setCountsHolidays(countsHolidays);
+      });
+    }
+
     final dayParts = LeaveFormRules.dayParts(state, selectedType);
 
     final blockMessage = _blockMessage(
@@ -354,9 +376,19 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
                     heightBx(h: 10),
                   ],
                   if (daysOffFailed) ...[
-                    _DaysOffLoadFailed(
+                    _LoadFailedWarning(
+                      message: l10n.leaveDaysOffLoadFailed,
                       onRetry: () => ref
                           .read(companyDaysOffNotifierProvider.notifier)
+                          .refresh(),
+                    ),
+                    heightBx(h: 10),
+                  ],
+                  if (holidaysFailed) ...[
+                    _LoadFailedWarning(
+                      message: l10n.leaveHolidaysLoadFailed,
+                      onRetry: () => ref
+                          .read(publicHolidaysNotifierProvider.notifier)
                           .refresh(),
                     ),
                     heightBx(h: 10),
@@ -366,6 +398,7 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
                       start: state.rangeStart,
                       end: state.rangeEnd,
                       totalDays: state.totalDays,
+                      countsHolidays: state.countsHolidays,
                     )
                   else
                     _DatesList(
@@ -877,13 +910,15 @@ class _DaysModeSwitch extends StatelessWidget {
   }
 }
 
-/// The company's days off could not be loaded. A range can still be sent
-/// (the server leaves the days off out), and separate days can still be
-/// picked, so this warns and offers a Retry; it does not block.
-class _DaysOffLoadFailed extends StatelessWidget {
+/// The company's days off, or its public holidays (#130), could not be
+/// loaded. A range can still be sent (the server leaves them out), and
+/// separate days can still be picked, so this warns and offers a Retry; it
+/// does not block.
+class _LoadFailedWarning extends StatelessWidget {
+  final String message;
   final VoidCallback onRetry;
 
-  const _DaysOffLoadFailed({required this.onRetry});
+  const _LoadFailedWarning({required this.message, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -895,7 +930,7 @@ class _DaysOffLoadFailed extends StatelessWidget {
         widthBx(w: 6),
         Expanded(
           child: customText(
-            l10n.leaveDaysOffLoadFailed,
+            message,
             fontSize: 12.5,
             color: AppColors.subTitle,
             maxLine: 2,
@@ -917,7 +952,8 @@ class _DaysOffLoadFailed extends StatelessWidget {
 }
 
 /// A date range as the form shows it: "from – to · N days", and a line saying
-/// the company's days off are not counted. While those days are not known
+/// what is not counted: the company's days off, and the public holidays too
+/// on a type that does not count them (#130). While those days are not known
 /// the count is left to the server, and the line says so.
 class _RangeSummary extends StatelessWidget {
   final DateTime? start;
@@ -926,10 +962,14 @@ class _RangeSummary extends StatelessWidget {
   /// The days the range would be charged for; null when not known.
   final double? totalDays;
 
+  /// True when the leave type counts public holidays.
+  final bool countsHolidays;
+
   const _RangeSummary({
     required this.start,
     required this.end,
     required this.totalDays,
+    required this.countsHolidays,
   });
 
   @override
@@ -980,7 +1020,9 @@ class _RangeSummary extends StatelessWidget {
         customText(
           days == null
               ? l10n.leaveRangeCountByServer
-              : l10n.leaveRangeSkipsDaysOff,
+              : countsHolidays
+              ? l10n.leaveRangeSkipsDaysOff
+              : l10n.leaveRangeSkipsHolidays,
           fontSize: 12.5,
           color: AppColors.subTitle,
           maxLine: 2,

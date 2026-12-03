@@ -8,6 +8,7 @@ import '../../domain/entities/leave_request.dart';
 import '../../domain/entities/leave_request_draft.dart';
 import '../../domain/entities/leave_status.dart';
 import '../../domain/entities/leave_type.dart';
+import '../../domain/entities/public_holidays.dart';
 import '../../domain/repositories/leave_repository.dart';
 import '../datasources/leave_remote_data_source.dart';
 
@@ -23,6 +24,9 @@ class LeaveRepositoryImpl extends BaseRepository implements LeaveRepository {
 
   @override
   FutureResult<CompanyDaysOff> companyDaysOff() => guard(_remote.restDays);
+
+  @override
+  FutureResult<PublicHolidays> publicHolidays() => guard(_remote.holidays);
 
   @override
   FutureResult<List<LeaveBalance>> balances(int year) =>
