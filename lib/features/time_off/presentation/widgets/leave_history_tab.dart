@@ -136,6 +136,7 @@ class _LeaveTypeFilter extends ConsumerWidget {
                 allowClear: true,
                 // A filter already set to a type stays able to show it.
                 keepTypeId: selectedId,
+                keepIfGone: null,
               ),
             );
             // Nothing chosen (backed out) — leave the filter as it was.

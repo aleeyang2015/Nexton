@@ -560,6 +560,8 @@ void main() {
 
       final state = stateOf(container, 'req-7');
       expect(state.originalLeaveTypeId, existing.leaveType.id);
+      // The whole type, so it can still be offered after HR deletes it.
+      expect(state.originalLeaveType, existing.leaveType);
       expect(state.originalDaysByYear, {2026: 2});
       expect(state.coveredDays(2026), 2);
       expect(state.coveredDays(2027), 0);
@@ -617,6 +619,7 @@ void main() {
       final state = stateOf(containerWith());
 
       expect(state.originalLeaveTypeId, isNull);
+      expect(state.originalLeaveType, isNull);
       expect(state.originalDaysByYear, isEmpty);
       expect(state.coveredDays(2026), 0);
     });

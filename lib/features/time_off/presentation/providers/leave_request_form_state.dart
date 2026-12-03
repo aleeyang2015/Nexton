@@ -7,6 +7,7 @@ import '../../domain/entities/company_days_off.dart';
 import '../../domain/entities/leave_attachment.dart';
 import '../../domain/entities/leave_duration_type.dart';
 import '../../domain/entities/leave_request.dart';
+import '../../domain/entities/leave_type.dart';
 
 part 'leave_request_form_state.freezed.dart';
 
@@ -71,6 +72,12 @@ class LeaveRequestFormState with _$LeaveRequestFormState {
     /// Edit mode only: the leave type the request had when it was opened. The
     /// form keeps offering it even after HR switched it off.
     String? originalLeaveTypeId,
+
+    /// Edit mode only: that type as the request itself names it. HR may have
+    /// deleted it since, and a deleted type is not in `GET /leave/types`
+    /// (#16 Q3): the form then offers this copy, so the request can still be
+    /// saved. It carries none of the type's rules.
+    LeaveType? originalLeaveType,
 
     /// Edit mode only: how many days the request had in each year when it
     /// was opened. Each leave day is charged to its own year, and an edit is

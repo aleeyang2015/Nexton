@@ -166,6 +166,59 @@ void main() {
       expect(submitEnabled(tester, en.leaveEditAction), isTrue);
     });
 
+    group('editing a request whose type HR deleted since (#16 Q3)', () {
+      // Deleted types are left out of GET /leave/types; the request still
+      // names its own type.
+      final deleted = sampleLeaveType(
+        id: 'lt-gone',
+        code: 'annual-2024',
+        name: 'Annual leave 2024',
+        nameLo: 'ລາພັກປະຈຳປີ 2024',
+      );
+
+      testWidgets('the type is taken from the request, picked, and a '
+          'reason-only edit can be saved', (tester) async {
+        form('req-7').seed(pendingOn(deleted));
+
+        await pumpForm(tester, requestId: 'req-7');
+
+        expect(chipLabels(tester).first, 'Annual leave 2024');
+        expect(chipLabels(tester), contains('Annual Leave'));
+        expect(submitEnabled(tester, en.leaveEditAction), isTrue);
+      });
+
+      testWidgets('it stays offered after the user picks another one', (
+        tester,
+      ) async {
+        form('req-7').seed(pendingOn(deleted));
+        await pumpForm(tester, requestId: 'req-7');
+
+        form('req-7').setLeaveType('lt-annual');
+        await tester.pump();
+
+        expect(chipLabels(tester), contains('Annual leave 2024'));
+      });
+
+      testWidgets('not while the type list could not load: the request\'s '
+          'copy of its type has none of its rules', (tester) async {
+        repository.leaveTypesResult = const Result.failure(
+          Failure.network(message: 'No internet connection'),
+        );
+        form('req-7').seed(pendingOn(deleted));
+
+        await pumpForm(tester, requestId: 'req-7');
+
+        expect(chipLabels(tester), isNot(contains('Annual leave 2024')));
+        expect(submitEnabled(tester, en.leaveEditAction), isFalse);
+      });
+
+      testWidgets('a new request never offers it', (tester) async {
+        await pumpForm(tester);
+
+        expect(chipLabels(tester), isNot(contains('Annual leave 2024')));
+      });
+    });
+
     testWidgets('the request\'s own type stays offered after the user picks '
         'another one', (tester) async {
       form('req-7').seed(pendingOn(switchedOff));
