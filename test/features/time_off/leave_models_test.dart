@@ -529,6 +529,7 @@ void main() {
         'requires_attachment': true,
         'allow_negative_balance': true,
         'is_paid': false,
+        'include_holidays': true,
       });
 
       expect(type.id, 'lt-sick');
@@ -545,6 +546,8 @@ void main() {
       expect(type.requiresAttachment, isTrue);
       expect(type.allowNegativeBalance, isTrue);
       expect(type.isPaid, isFalse);
+      // Public holidays inside its leave are charged (#130).
+      expect(type.includeHolidays, isTrue);
     });
 
     test('missing flags default to off, except is_paid, which defaults to '
@@ -559,6 +562,8 @@ void main() {
       expect(type.requiresAttachment, isFalse);
       expect(type.allowNegativeBalance, isFalse);
       expect(type.isPaid, isTrue);
+      // As the server's column: off unless HR switched it on (#130).
+      expect(type.includeHolidays, isFalse);
       // A list with no is_active reads as switched on.
       expect(type.isActive, isTrue);
       expect(type.nameLo, isNull);

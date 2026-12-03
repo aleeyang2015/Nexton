@@ -1714,7 +1714,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leaveDayOffLegend => 'Company day off';
 
   @override
-  String get leaveAllDaysOff => 'Every day you picked is a company day off.';
+  String get leaveAllDaysOff => 'Every day you picked is a day off.';
 
   @override
   String leaveDayOffPicked(String date) {
@@ -1724,6 +1724,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get leaveDaysOffLoadFailed =>
       'Could not load the company\'s days off.';
+
+  @override
+  String get leaveRangeSkipsHolidays =>
+      'Company days off and public holidays are not counted.';
+
+  @override
+  String get leaveHolidayLegend => 'Public holiday';
+
+  @override
+  String leaveHolidayPicked(String date) {
+    return '$date is a public holiday. Remove it to send.';
+  }
+
+  @override
+  String get leaveHolidaysLoadFailed => 'Could not load the public holidays.';
 
   @override
   String get leavePickRangeStart => 'Pick the first day';

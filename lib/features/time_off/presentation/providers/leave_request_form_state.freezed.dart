@@ -37,6 +37,16 @@ mixin _$LeaveRequestFormState {
   /// (`setDaysOff`) so the counts below need nothing passed to them.
   CompanyDaysOff? get daysOff => throw _privateConstructorUsedError;
 
+  /// The company's public holidays, or null while they are not known.
+  /// Handed in by the form on screen (`setHolidays`), as [daysOff] is
+  /// (#130).
+  PublicHolidays? get holidays => throw _privateConstructorUsedError;
+
+  /// True when the selected leave type counts public holidays
+  /// (`include_holidays`): a holiday is then a normal day. False until a
+  /// type says otherwise, as on the server.
+  bool get countsHolidays => throw _privateConstructorUsedError;
+
   /// The server refused the chosen leave type as switched off or gone.
   /// Until the user picks a type again nothing is sent, and the form does
   /// not pick one for them.
@@ -102,6 +112,8 @@ abstract class $LeaveRequestFormStateCopyWith<$Res> {
     DateTime? returnToWorkOverride,
     String reason,
     CompanyDaysOff? daysOff,
+    PublicHolidays? holidays,
+    bool countsHolidays,
     bool typeRefused,
     int? balanceRefusedYear,
     String? originalLeaveTypeId,
@@ -143,6 +155,8 @@ class _$LeaveRequestFormStateCopyWithImpl<
     Object? returnToWorkOverride = freezed,
     Object? reason = null,
     Object? daysOff = freezed,
+    Object? holidays = freezed,
+    Object? countsHolidays = null,
     Object? typeRefused = null,
     Object? balanceRefusedYear = freezed,
     Object? originalLeaveTypeId = freezed,
@@ -196,6 +210,14 @@ class _$LeaveRequestFormStateCopyWithImpl<
                 ? _value.daysOff
                 : daysOff // ignore: cast_nullable_to_non_nullable
                       as CompanyDaysOff?,
+            holidays: freezed == holidays
+                ? _value.holidays
+                : holidays // ignore: cast_nullable_to_non_nullable
+                      as PublicHolidays?,
+            countsHolidays: null == countsHolidays
+                ? _value.countsHolidays
+                : countsHolidays // ignore: cast_nullable_to_non_nullable
+                      as bool,
             typeRefused: null == typeRefused
                 ? _value.typeRefused
                 : typeRefused // ignore: cast_nullable_to_non_nullable
@@ -274,6 +296,8 @@ abstract class _$$LeaveRequestFormStateImplCopyWith<$Res>
     DateTime? returnToWorkOverride,
     String reason,
     CompanyDaysOff? daysOff,
+    PublicHolidays? holidays,
+    bool countsHolidays,
     bool typeRefused,
     int? balanceRefusedYear,
     String? originalLeaveTypeId,
@@ -313,6 +337,8 @@ class __$$LeaveRequestFormStateImplCopyWithImpl<$Res>
     Object? returnToWorkOverride = freezed,
     Object? reason = null,
     Object? daysOff = freezed,
+    Object? holidays = freezed,
+    Object? countsHolidays = null,
     Object? typeRefused = null,
     Object? balanceRefusedYear = freezed,
     Object? originalLeaveTypeId = freezed,
@@ -366,6 +392,14 @@ class __$$LeaveRequestFormStateImplCopyWithImpl<$Res>
             ? _value.daysOff
             : daysOff // ignore: cast_nullable_to_non_nullable
                   as CompanyDaysOff?,
+        holidays: freezed == holidays
+            ? _value.holidays
+            : holidays // ignore: cast_nullable_to_non_nullable
+                  as PublicHolidays?,
+        countsHolidays: null == countsHolidays
+            ? _value.countsHolidays
+            : countsHolidays // ignore: cast_nullable_to_non_nullable
+                  as bool,
         typeRefused: null == typeRefused
             ? _value.typeRefused
             : typeRefused // ignore: cast_nullable_to_non_nullable
@@ -425,6 +459,8 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
     this.returnToWorkOverride,
     this.reason = '',
     this.daysOff,
+    this.holidays,
+    this.countsHolidays = false,
     this.typeRefused = false,
     this.balanceRefusedYear,
     this.originalLeaveTypeId,
@@ -481,6 +517,19 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
   /// (`setDaysOff`) so the counts below need nothing passed to them.
   @override
   final CompanyDaysOff? daysOff;
+
+  /// The company's public holidays, or null while they are not known.
+  /// Handed in by the form on screen (`setHolidays`), as [daysOff] is
+  /// (#130).
+  @override
+  final PublicHolidays? holidays;
+
+  /// True when the selected leave type counts public holidays
+  /// (`include_holidays`): a holiday is then a normal day. False until a
+  /// type says otherwise, as on the server.
+  @override
+  @JsonKey()
+  final bool countsHolidays;
 
   /// The server refused the chosen leave type as switched off or gone.
   /// Until the user picks a type again nothing is sent, and the form does
@@ -570,7 +619,7 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
 
   @override
   String toString() {
-    return 'LeaveRequestFormState(editingRequestId: $editingRequestId, leaveTypeId: $leaveTypeId, mode: $mode, dates: $dates, rangeStart: $rangeStart, rangeEnd: $rangeEnd, durationType: $durationType, returnToWorkOverride: $returnToWorkOverride, reason: $reason, daysOff: $daysOff, typeRefused: $typeRefused, balanceRefusedYear: $balanceRefusedYear, originalLeaveTypeId: $originalLeaveTypeId, originalDaysByYear: $originalDaysByYear, originalDates: $originalDates, files: $files, filesChanged: $filesChanged, uploadingFiles: $uploadingFiles, fileFailure: $fileFailure, submission: $submission)';
+    return 'LeaveRequestFormState(editingRequestId: $editingRequestId, leaveTypeId: $leaveTypeId, mode: $mode, dates: $dates, rangeStart: $rangeStart, rangeEnd: $rangeEnd, durationType: $durationType, returnToWorkOverride: $returnToWorkOverride, reason: $reason, daysOff: $daysOff, holidays: $holidays, countsHolidays: $countsHolidays, typeRefused: $typeRefused, balanceRefusedYear: $balanceRefusedYear, originalLeaveTypeId: $originalLeaveTypeId, originalDaysByYear: $originalDaysByYear, originalDates: $originalDates, files: $files, filesChanged: $filesChanged, uploadingFiles: $uploadingFiles, fileFailure: $fileFailure, submission: $submission)';
   }
 
   @override
@@ -594,6 +643,10 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
                 other.returnToWorkOverride == returnToWorkOverride) &&
             (identical(other.reason, reason) || other.reason == reason) &&
             (identical(other.daysOff, daysOff) || other.daysOff == daysOff) &&
+            (identical(other.holidays, holidays) ||
+                other.holidays == holidays) &&
+            (identical(other.countsHolidays, countsHolidays) ||
+                other.countsHolidays == countsHolidays) &&
             (identical(other.typeRefused, typeRefused) ||
                 other.typeRefused == typeRefused) &&
             (identical(other.balanceRefusedYear, balanceRefusedYear) ||
@@ -632,6 +685,8 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
     returnToWorkOverride,
     reason,
     daysOff,
+    holidays,
+    countsHolidays,
     typeRefused,
     balanceRefusedYear,
     originalLeaveTypeId,
@@ -667,6 +722,8 @@ abstract class _LeaveRequestFormState extends LeaveRequestFormState {
     final DateTime? returnToWorkOverride,
     final String reason,
     final CompanyDaysOff? daysOff,
+    final PublicHolidays? holidays,
+    final bool countsHolidays,
     final bool typeRefused,
     final int? balanceRefusedYear,
     final String? originalLeaveTypeId,
@@ -706,6 +763,16 @@ abstract class _LeaveRequestFormState extends LeaveRequestFormState {
   /// loading, or the load failed). Handed in by the form on screen
   /// (`setDaysOff`) so the counts below need nothing passed to them.
   CompanyDaysOff? get daysOff;
+  @override
+  /// The company's public holidays, or null while they are not known.
+  /// Handed in by the form on screen (`setHolidays`), as [daysOff] is
+  /// (#130).
+  PublicHolidays? get holidays;
+  @override
+  /// True when the selected leave type counts public holidays
+  /// (`include_holidays`): a holiday is then a normal day. False until a
+  /// type says otherwise, as on the server.
+  bool get countsHolidays;
   @override
   /// The server refused the chosen leave type as switched off or gone.
   /// Until the user picks a type again nothing is sent, and the form does

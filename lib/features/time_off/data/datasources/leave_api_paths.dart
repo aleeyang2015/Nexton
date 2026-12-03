@@ -24,6 +24,11 @@ class LeavePaths {
   /// reads it.
   static const String restDays = '/core_hr/rest-days';
 
+  /// The company's public holidays (#130): not paged, the whole list. Never
+  /// asked with `?year=`: that filters on a column a one-off holiday may
+  /// have left empty.
+  static const String holidays = '/core_hr/holidays';
+
   // The id is one path segment, whatever it holds: an id that came in from
   // a link is not trusted to be a UUID, and `../my` must not become another
   // endpoint.

@@ -24,6 +24,10 @@ enum LeaveFormBlock {
   /// A separate day picked that is a company day off (#128): see
   /// [LeaveFormRules.pickedDayOff].
   dayOffPicked,
+
+  /// A separate day picked that is a public holiday, on a type that does not
+  /// count them (#130): see [LeaveFormRules.pickedHoliday].
+  holidayPicked,
 }
 
 /// The form's own checks, as pure functions: the widget asks, and shows the
@@ -70,14 +74,36 @@ class LeaveFormRules {
   /// for the day off.
   static DateTime? pickedDayOff(LeaveRequestFormState state) {
     final daysOff = state.daysOff;
-    if (state.isRange || daysOff == null) return null;
+    if (daysOff == null) return null;
+    return _firstPicked(state, daysOff.isDayOff);
+  }
+
+  /// The first separate day picked that is a public holiday, on a type that
+  /// does not count them, or null (#130 H1). The same rules as
+  /// [pickedDayOff]: the server charges it; nothing is checked while the
+  /// holidays are not known (H4); an edit keeps a holiday it already had on
+  /// the same type. On a type that counts holidays a holiday is a normal day
+  /// (H2) and never blocks.
+  static DateTime? pickedHoliday(LeaveRequestFormState state) {
+    final holidays = state.holidays;
+    if (holidays == null || state.countsHolidays) return null;
+    return _firstPicked(state, holidays.isHoliday);
+  }
+
+  /// The first separate day picked for which [matches] is true, leaving out
+  /// a day an edit already had on the same type.
+  static DateTime? _firstPicked(
+    LeaveRequestFormState state,
+    bool Function(DateTime day) matches,
+  ) {
+    if (state.isRange) return null;
 
     final sameType =
         state.isEditing && state.leaveTypeId == state.originalLeaveTypeId;
     bool had(DateTime day) =>
         sameType && state.originalDates.any((old) => _sameDay(old, day));
     for (final day in [...state.dates]..sort()) {
-      if (daysOff.isDayOff(day) && !had(day)) return day;
+      if (matches(day) && !had(day)) return day;
     }
     return null;
   }
@@ -198,6 +224,8 @@ class LeaveFormRules {
     if (state.isAllDaysOff) return LeaveFormBlock.allDaysOff;
     // A day off picked as a separate day: the server would charge it.
     if (pickedDayOff(state) != null) return LeaveFormBlock.dayOffPicked;
+    // A holiday picked as a separate day, on a type that does not count them.
+    if (pickedHoliday(state) != null) return LeaveFormBlock.holidayPicked;
 
     if (type == null) return null;
     // The type needs a file, and none is attached yet.

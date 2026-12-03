@@ -1,6 +1,7 @@
 import '../../../../core/network/paged_list.dart';
 import '../../../../core/utils/result.dart';
 import '../entities/company_days_off.dart';
+import '../entities/public_holidays.dart';
 import '../entities/leave_balance.dart';
 import '../entities/leave_history_query.dart';
 import '../entities/leave_request.dart';
@@ -17,6 +18,10 @@ abstract class LeaveRepository {
 
   /// `GET /core_hr/rest-days` — the company's days off, every page of them.
   FutureResult<CompanyDaysOff> companyDaysOff();
+
+  /// `GET /core_hr/holidays` — the company's public holidays, the whole list
+  /// (#130).
+  FutureResult<PublicHolidays> publicHolidays();
 
   /// `GET /leave/balances/my` — the per-type quota rollup for [year].
   FutureResult<List<LeaveBalance>> balances(int year);

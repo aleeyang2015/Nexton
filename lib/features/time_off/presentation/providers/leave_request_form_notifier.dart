@@ -15,6 +15,7 @@ import '../../domain/entities/leave_duration_type.dart';
 import '../../domain/entities/leave_request.dart';
 import '../../domain/entities/leave_request_draft.dart';
 import '../../domain/entities/leave_type.dart';
+import '../../domain/entities/public_holidays.dart';
 import '../../time_off_providers.dart';
 import 'leave_balances_notifier.dart';
 import 'leave_form_rules.dart';
@@ -76,6 +77,32 @@ class LeaveRequestFormNotifier
     state = state.copyWith(daysOff: daysOff);
   }
 
+  /// Tells the form the company's public holidays, or null while they are
+  /// not known (#130). Handed in by the form on screen, as [setDaysOff] is,
+  /// and for the same reason.
+  void setHolidays(PublicHolidays? holidays) {
+    if (holidays == state.holidays) return;
+    state = state.copyWith(holidays: holidays);
+  }
+
+  /// Tells the form whether the selected type counts public holidays, for a
+  /// type whose rules were not known when it was picked (the list was still
+  /// loading, or has changed since). [setLeaveType] sets it itself.
+  void setCountsHolidays(bool counts) {
+    if (counts == state.countsHolidays) return;
+    state = state.copyWith(countsHolidays: counts);
+  }
+
+  /// Whether [leaveTypeId] counts public holidays, from the loaded type
+  /// list; false while it is not known.
+  bool _countsHolidays(String leaveTypeId) {
+    final types =
+        ref.read(leaveTypesNotifierProvider).valueOrNull ?? const <LeaveType>[];
+    return types.any(
+      (type) => type.id == leaveTypeId && type.includeHolidays,
+    );
+  }
+
   /// Set when the server said the request this form edits is out of date
   /// (see [submit]). The next [seed] then fills the form again instead of
   /// keeping it. The form is not emptied at once: it is still on screen
@@ -105,6 +132,9 @@ class LeaveRequestFormNotifier
       // need not be next to each other, so they are not a range.
       mode: LeaveDaysMode.separateDays,
       daysOff: state.daysOff,
+      // Whether its type counts public holidays is not read here: the
+      // type list may not have loaded. The form tells it once it has.
+      holidays: state.holidays,
       dates: days,
       durationType: request.durationType,
       returnToWorkOverride: request.returnDate,
@@ -210,6 +240,7 @@ class LeaveRequestFormNotifier
 
     state = state.copyWith(
       leaveTypeId: leaveTypeId,
+      countsHolidays: _countsHolidays(leaveTypeId),
       typeRefused: false,
       balanceRefusedYear: null,
       durationType: wholeDaysOnly
@@ -305,15 +336,13 @@ class LeaveRequestFormNotifier
     // none, and its first day is not offered in its place: sent as a
     // separate day it would be charged. With the days off unknown the
     // range's own first day is the best there is. Of separate days, the
-    // first that is not a day off (#128); if all are, the first is kept
-    // rather than the user's days taken away.
+    // first that is not a day off (#128), nor a public holiday on a type
+    // that does not count them (#130); if all are, the first is kept rather
+    // than the user's days taken away.
     final charged = state.chargedDays;
-    final daysOff = state.daysOff;
     final first = charged == null
         ? state.firstLeaveDate
-        : charged
-                  .where((day) => daysOff == null || !daysOff.isDayOff(day))
-                  .firstOrNull ??
+        : charged.where((day) => !state.isNotCharged(day)).firstOrNull ??
               charged.firstOrNull;
     final dates = first == null ? const <DateTime>[] : [first];
     // A return date picked by hand was for the days now cut: it goes, and
@@ -465,7 +494,10 @@ class LeaveRequestFormNotifier
       (request) {
         if (editingId == null) {
           _form++;
-          state = LeaveRequestFormState(daysOff: state.daysOff);
+          state = LeaveRequestFormState(
+            daysOff: state.daysOff,
+            holidays: state.holidays,
+          );
         } else {
           state = state.copyWith(
             submission: AsyncValue.data(request),

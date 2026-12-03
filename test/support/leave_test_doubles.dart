@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:next_on/core/network/paged_list.dart';
 import 'package:next_on/core/utils/result.dart';
 import 'package:next_on/features/time_off/domain/entities/company_days_off.dart';
+import 'package:next_on/features/time_off/domain/entities/public_holidays.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_approval_step.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_attachment.dart';
 import 'package:next_on/features/time_off/domain/entities/leave_balance.dart';
@@ -32,6 +33,12 @@ class FakeLeaveRepository implements LeaveRepository {
     CompanyDaysOff.none,
   );
   int companyDaysOffCalls = 0;
+
+  /// The company's public holidays (#130). None by default.
+  Result<PublicHolidays> publicHolidaysResult = const Result.success(
+    PublicHolidays.none,
+  );
+  int publicHolidaysCalls = 0;
   Result<List<LeaveBalance>> balancesResult = const Result.success([]);
 
   /// Answers `balances(year)` for the years set here, in place of
@@ -130,6 +137,12 @@ class FakeLeaveRepository implements LeaveRepository {
   FutureResult<CompanyDaysOff> companyDaysOff() async {
     companyDaysOffCalls++;
     return companyDaysOffResult;
+  }
+
+  @override
+  FutureResult<PublicHolidays> publicHolidays() async {
+    publicHolidaysCalls++;
+    return publicHolidaysResult;
   }
 
   @override
@@ -263,6 +276,7 @@ LeaveType sampleLeaveType({
   bool requiresAttachment = false,
   bool allowNegativeBalance = false,
   bool isPaid = true,
+  bool includeHolidays = false,
 }) => LeaveType(
   id: id,
   code: code,
@@ -277,6 +291,7 @@ LeaveType sampleLeaveType({
   requiresAttachment: requiresAttachment,
   allowNegativeBalance: allowNegativeBalance,
   isPaid: isPaid,
+  includeHolidays: includeHolidays,
 );
 
 /// A leave request with sane defaults: two full days of annual leave, 18–19
