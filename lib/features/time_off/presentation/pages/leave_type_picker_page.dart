@@ -20,6 +20,7 @@ typedef LeaveTypePickerArgs = ({
   String? selectedTypeId,
   bool allowClear,
   String? keepTypeId,
+  LeaveType? keepIfGone,
 });
 
 /// Full-screen leave-type chooser opened from the request form's "Leave type"
@@ -37,11 +38,16 @@ class LeaveTypePickerPage extends ConsumerStatefulWidget {
     this.selectedTypeId,
     this.allowClear = false,
     this.keepTypeId,
+    this.keepIfGone,
   });
 
   /// A type that stays in the list even when switched off. See
   /// [LeaveTypePickerArgs].
   final String? keepTypeId;
+
+  /// The type of a request being edited, as the request names it, offered
+  /// when HR has deleted it. See [LeaveFormRules.offered].
+  final LeaveType? keepIfGone;
 
   /// The type currently chosen by the caller, ticked in the list. `null` when
   /// nothing is selected yet.
@@ -140,7 +146,11 @@ class _LeaveTypePickerPageState extends ConsumerState<LeaveTypePickerPage> {
                     // the caller asked to keep: the same list as the form's
                     // own chips.
                     final filtered = _filter(
-                      LeaveFormRules.offered(types, keepId: widget.keepTypeId),
+                      LeaveFormRules.offered(
+                        types,
+                        keepId: widget.keepTypeId,
+                        keepIfGone: widget.keepIfGone,
+                      ),
                     );
                     if (filtered.isEmpty && !widget.allowClear) {
                       return Center(

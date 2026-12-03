@@ -110,6 +110,7 @@ class LeaveRequestFormNotifier
       returnToWorkOverride: request.returnDate,
       reason: request.reason,
       originalLeaveTypeId: request.leaveType.id,
+      originalLeaveType: request.leaveType,
       originalDaysByYear: _daysByYear(request, days),
       originalDates: days,
       files: request.attachments,

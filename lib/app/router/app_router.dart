@@ -698,6 +698,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             },
             allowClear: extra is LeaveTypePickerArgs && extra.allowClear,
             keepTypeId: extra is LeaveTypePickerArgs ? extra.keepTypeId : null,
+            keepIfGone: extra is LeaveTypePickerArgs ? extra.keepIfGone : null,
           );
         },
       ),

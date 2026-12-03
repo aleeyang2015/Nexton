@@ -52,6 +52,12 @@ mixin _$LeaveRequestFormState {
   /// form keeps offering it even after HR switched it off.
   String? get originalLeaveTypeId => throw _privateConstructorUsedError;
 
+  /// Edit mode only: that type as the request itself names it. HR may have
+  /// deleted it since, and a deleted type is not in `GET /leave/types`
+  /// (#16 Q3): the form then offers this copy, so the request can still be
+  /// saved. It carries none of the type's rules.
+  LeaveType? get originalLeaveType => throw _privateConstructorUsedError;
+
   /// Edit mode only: how many days the request had in each year when it
   /// was opened. Each leave day is charged to its own year, and an edit is
   /// checked against a year's balance only when it asks for more days in
@@ -105,6 +111,7 @@ abstract class $LeaveRequestFormStateCopyWith<$Res> {
     bool typeRefused,
     int? balanceRefusedYear,
     String? originalLeaveTypeId,
+    LeaveType? originalLeaveType,
     Map<int, double> originalDaysByYear,
     List<DateTime> originalDates,
     List<LeaveAttachment> files,
@@ -146,6 +153,7 @@ class _$LeaveRequestFormStateCopyWithImpl<
     Object? typeRefused = null,
     Object? balanceRefusedYear = freezed,
     Object? originalLeaveTypeId = freezed,
+    Object? originalLeaveType = freezed,
     Object? originalDaysByYear = null,
     Object? originalDates = null,
     Object? files = null,
@@ -208,6 +216,10 @@ class _$LeaveRequestFormStateCopyWithImpl<
                 ? _value.originalLeaveTypeId
                 : originalLeaveTypeId // ignore: cast_nullable_to_non_nullable
                       as String?,
+            originalLeaveType: freezed == originalLeaveType
+                ? _value.originalLeaveType
+                : originalLeaveType // ignore: cast_nullable_to_non_nullable
+                      as LeaveType?,
             originalDaysByYear: null == originalDaysByYear
                 ? _value.originalDaysByYear
                 : originalDaysByYear // ignore: cast_nullable_to_non_nullable
@@ -277,6 +289,7 @@ abstract class _$$LeaveRequestFormStateImplCopyWith<$Res>
     bool typeRefused,
     int? balanceRefusedYear,
     String? originalLeaveTypeId,
+    LeaveType? originalLeaveType,
     Map<int, double> originalDaysByYear,
     List<DateTime> originalDates,
     List<LeaveAttachment> files,
@@ -316,6 +329,7 @@ class __$$LeaveRequestFormStateImplCopyWithImpl<$Res>
     Object? typeRefused = null,
     Object? balanceRefusedYear = freezed,
     Object? originalLeaveTypeId = freezed,
+    Object? originalLeaveType = freezed,
     Object? originalDaysByYear = null,
     Object? originalDates = null,
     Object? files = null,
@@ -378,6 +392,10 @@ class __$$LeaveRequestFormStateImplCopyWithImpl<$Res>
             ? _value.originalLeaveTypeId
             : originalLeaveTypeId // ignore: cast_nullable_to_non_nullable
                   as String?,
+        originalLeaveType: freezed == originalLeaveType
+            ? _value.originalLeaveType
+            : originalLeaveType // ignore: cast_nullable_to_non_nullable
+                  as LeaveType?,
         originalDaysByYear: null == originalDaysByYear
             ? _value._originalDaysByYear
             : originalDaysByYear // ignore: cast_nullable_to_non_nullable
@@ -428,6 +446,7 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
     this.typeRefused = false,
     this.balanceRefusedYear,
     this.originalLeaveTypeId,
+    this.originalLeaveType,
     final Map<int, double> originalDaysByYear = const <int, double>{},
     final List<DateTime> originalDates = const <DateTime>[],
     final List<LeaveAttachment> files = const <LeaveAttachment>[],
@@ -501,6 +520,13 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
   @override
   final String? originalLeaveTypeId;
 
+  /// Edit mode only: that type as the request itself names it. HR may have
+  /// deleted it since, and a deleted type is not in `GET /leave/types`
+  /// (#16 Q3): the form then offers this copy, so the request can still be
+  /// saved. It carries none of the type's rules.
+  @override
+  final LeaveType? originalLeaveType;
+
   /// Edit mode only: how many days the request had in each year when it
   /// was opened. Each leave day is charged to its own year, and an edit is
   /// checked against a year's balance only when it asks for more days in
@@ -570,7 +596,7 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
 
   @override
   String toString() {
-    return 'LeaveRequestFormState(editingRequestId: $editingRequestId, leaveTypeId: $leaveTypeId, mode: $mode, dates: $dates, rangeStart: $rangeStart, rangeEnd: $rangeEnd, durationType: $durationType, returnToWorkOverride: $returnToWorkOverride, reason: $reason, daysOff: $daysOff, typeRefused: $typeRefused, balanceRefusedYear: $balanceRefusedYear, originalLeaveTypeId: $originalLeaveTypeId, originalDaysByYear: $originalDaysByYear, originalDates: $originalDates, files: $files, filesChanged: $filesChanged, uploadingFiles: $uploadingFiles, fileFailure: $fileFailure, submission: $submission)';
+    return 'LeaveRequestFormState(editingRequestId: $editingRequestId, leaveTypeId: $leaveTypeId, mode: $mode, dates: $dates, rangeStart: $rangeStart, rangeEnd: $rangeEnd, durationType: $durationType, returnToWorkOverride: $returnToWorkOverride, reason: $reason, daysOff: $daysOff, typeRefused: $typeRefused, balanceRefusedYear: $balanceRefusedYear, originalLeaveTypeId: $originalLeaveTypeId, originalLeaveType: $originalLeaveType, originalDaysByYear: $originalDaysByYear, originalDates: $originalDates, files: $files, filesChanged: $filesChanged, uploadingFiles: $uploadingFiles, fileFailure: $fileFailure, submission: $submission)';
   }
 
   @override
@@ -600,6 +626,8 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
                 other.balanceRefusedYear == balanceRefusedYear) &&
             (identical(other.originalLeaveTypeId, originalLeaveTypeId) ||
                 other.originalLeaveTypeId == originalLeaveTypeId) &&
+            (identical(other.originalLeaveType, originalLeaveType) ||
+                other.originalLeaveType == originalLeaveType) &&
             const DeepCollectionEquality().equals(
               other._originalDaysByYear,
               _originalDaysByYear,
@@ -635,6 +663,7 @@ class _$LeaveRequestFormStateImpl extends _LeaveRequestFormState {
     typeRefused,
     balanceRefusedYear,
     originalLeaveTypeId,
+    originalLeaveType,
     const DeepCollectionEquality().hash(_originalDaysByYear),
     const DeepCollectionEquality().hash(_originalDates),
     const DeepCollectionEquality().hash(_files),
@@ -670,6 +699,7 @@ abstract class _LeaveRequestFormState extends LeaveRequestFormState {
     final bool typeRefused,
     final int? balanceRefusedYear,
     final String? originalLeaveTypeId,
+    final LeaveType? originalLeaveType,
     final Map<int, double> originalDaysByYear,
     final List<DateTime> originalDates,
     final List<LeaveAttachment> files,
@@ -721,6 +751,12 @@ abstract class _LeaveRequestFormState extends LeaveRequestFormState {
   /// Edit mode only: the leave type the request had when it was opened. The
   /// form keeps offering it even after HR switched it off.
   String? get originalLeaveTypeId;
+  @override
+  /// Edit mode only: that type as the request itself names it. HR may have
+  /// deleted it since, and a deleted type is not in `GET /leave/types`
+  /// (#16 Q3): the form then offers this copy, so the request can still be
+  /// saved. It carries none of the type's rules.
+  LeaveType? get originalLeaveType;
   @override
   /// Edit mode only: how many days the request had in each year when it
   /// was opened. Each leave day is charged to its own year, and an edit is

@@ -39,10 +39,29 @@ class LeaveFormRules {
   /// [keepId] stays in the list even when switched off: the type of a request
   /// being edited, so its owner can still fix a typo in the reason, or the
   /// type a filter is already set to.
-  static List<LeaveType> offered(List<LeaveType> types, {String? keepId}) => [
-    for (final type in types)
-      if (type.isActive || type.id == keepId) type,
-  ];
+  ///
+  /// [keepIfGone] is put first when no type in [types] has its id: the type
+  /// of a request being edited, as the request names it, after HR deleted it
+  /// (a deleted type is left out of the list, #16 Q3). Pass it only once
+  /// [types] has loaded: it has none of the type's rules, so it must not
+  /// stand in for a list that is still on its way.
+  static List<LeaveType> offered(
+    List<LeaveType> types, {
+    String? keepId,
+    LeaveType? keepIfGone,
+  }) {
+    final offered = [
+      for (final type in types)
+        if (type.isActive || type.id == keepId) type,
+    ];
+    final gone = keepIfGone;
+    if (gone == null ||
+        gone.id.isEmpty ||
+        types.any((type) => type.id == gone.id)) {
+      return offered;
+    }
+    return [gone, ...offered];
+  }
 
   /// The parts of the day the form offers (#14), or none, and then no card:
   /// all three on a type HR lets be taken by the half day. On any other type

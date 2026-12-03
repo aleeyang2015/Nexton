@@ -97,8 +97,9 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
       extra: (
         selectedTypeId: current.leaveTypeId,
         allowClear: false,
-        // The same exception the chips make for a request being edited.
+        // The same exceptions the chips make for a request being edited.
         keepTypeId: current.originalLeaveTypeId,
+        keepIfGone: current.originalLeaveType,
       ),
     );
     if (picked != null && picked.isNotEmpty) _notifier.setLeaveType(picked);
@@ -220,10 +221,12 @@ class _LeaveRequestFormState extends ConsumerState<LeaveRequestForm> {
 
     final allTypes = typesAsync.valueOrNull ?? const <LeaveType>[];
     // Only the types HR has switched on, plus, when editing, the request's
-    // own type even if it has been switched off since.
+    // own type even if it has been switched off since, or deleted (then as
+    // the request names it, and only once the list has loaded).
     final types = LeaveFormRules.offered(
       allTypes,
       keepId: state.originalLeaveTypeId,
+      keepIfGone: typesAsync.hasValue ? state.originalLeaveType : null,
     );
     final selectedType = _selectedType(types, state.leaveTypeId);
     final remainingByYear = {
