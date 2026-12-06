@@ -14,19 +14,19 @@ class AppConstants {
   //
   // - `--dart-define=NEXTON_API_BASE_URL=<url>` wins in every build mode.
   // - A debug build with no define uses the test company,
-  //   `nexton-demo.nexton.work`. The App talks to the live server, so a plain
+  //   `nexton-demo.nexton.la`. The App talks to the live server, so a plain
   //   `flutter run` must never be able to write into a real company.
-  // - A profile or release build (the store build) uses `app.nexton.work`,
+  // - A profile or release build (the store build) uses `app.nexton.la`,
   //   the mobile host: one App for every company, and the company comes from
   //   the login email.
   //
-  // Never point a build at `api.nexton.work`: it is a reserved host, and a
+  // Never point a build at `api.nexton.la`: it is a reserved host, and a
   // login there is an admin login, not a staff one.
   static const String _definedBaseUrl = String.fromEnvironment(
     'NEXTON_API_BASE_URL',
   );
-  static const String _debugBaseUrl = 'https://nexton-demo.nexton.work/api';
-  static const String _releaseBaseUrl = 'https://app.nexton.work/api';
+  static const String _debugBaseUrl = 'https://nexton-demo.nexton.la/api';
+  static const String _releaseBaseUrl = 'https://app.nexton.la/api';
 
   /// The API base URL of this build. See the note above.
   static String get baseUrl =>

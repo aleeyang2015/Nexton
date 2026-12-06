@@ -8,8 +8,8 @@ payslips, approvals).
 | Repo | What | Runs at |
 |------|------|---------|
 | `Nexton` (`aleeyang2015/Nexton`) — this repo | Flutter phone App: staff and department heads | phones, calling the same API |
-| `Nexton-Backend` (`phoudssp/Nexton-Backend`) | Go API + worker | `api.nexton.work`; a merge to `main` deploys and migrates |
-| `nexton_web_admin` (`vongsavanh-dev/nexton_web_admin`) | Next.js HR web (the company portal) | `*.nexton.work`; a merge to `main` deploys |
+| `Nexton-Backend` (`phoudssp/Nexton-Backend`) | Go API + worker | `api.nexton.la`; a merge to `main` deploys and migrates |
+| `nexton_web_admin` (`vongsavanh-dev/nexton_web_admin`) | Next.js HR web (the company portal) | `*.nexton.la`; a merge to `main` deploys |
 
 What the server sends: the backend's handler or struct (the code wins over its docs); its guides are in
 `docs/integration/`. Something the backend must add → an issue on `phoudssp/Nexton-Backend`. Staff ask here; HR
@@ -58,13 +58,13 @@ docs edit goes straight to the gates and the PR.
    leave or OT, approving and cancelling happen for real: do them on `nexton-demo` only, and open any other company
    to look only.
    ```sh
-   flutter run --dart-define=NEXTON_API_BASE_URL=https://nexton-demo.nexton.work/api --dart-define=NEXTON_TENANT_SLUG=nexton-demo
+   flutter run --dart-define=NEXTON_API_BASE_URL=https://nexton-demo.nexton.la/api --dart-define=NEXTON_TENANT_SLUG=nexton-demo
    ```
-   A plain debug `flutter run` points at `nexton-demo.nexton.work`; release builds point at `app.nexton.work`
+   A plain debug `flutter run` points at `nexton-demo.nexton.la`; release builds point at `app.nexton.la`
    (`AppConstants.baseUrl`), and so does `flutter run --profile` or `--release`: pass the defines above. The live server ignores the `X-Tenant-Slug` header, so the company comes only from the
    host, and the App leaves the header off unless `NEXTON_TENANT_SLUG` is set. Never test against
-   `app.nexton.work`: it picks the company from the login, so a real company's login writes to that real company.
-   Only the `nexton-demo.nexton.work` address keeps you on the test company. Clocking in or out needs a real
+   `app.nexton.la`: it picks the company from the login, so a real company's login writes to that real company.
+   Only the `nexton-demo.nexton.la` address keeps you on the test company. Clocking in or out needs a real
    phone at a real place: every build reads the phone's own position (`GeolocatorPunchLocationSource`), and
    there is no fixed debug spot any more (`FixedPunchLocationSource` and `NEXTON_DEBUG_PUNCH_LAT` /
    `NEXTON_DEBUG_PUNCH_LNG` were removed). Stand inside the company's work area for a normal punch, and outside

@@ -5,13 +5,13 @@ void main() {
   group('AppConstants.baseUrl', () {
     test('a debug run with no define talks to the test company', () {
       // `flutter test` runs in debug mode with no dart-defines.
-      expect(AppConstants.baseUrl, 'https://nexton-demo.nexton.work/api');
+      expect(AppConstants.baseUrl, 'https://nexton-demo.nexton.la/api');
     });
   });
 
   group('AppConstants.resolveBaseUrl', () {
     test('the NEXTON_API_BASE_URL define wins in any build', () {
-      const defined = 'https://acme.nexton.work/api';
+      const defined = 'https://acme.nexton.la/api';
 
       expect(
         AppConstants.resolveBaseUrl(defined: defined, debug: true),
@@ -26,14 +26,14 @@ void main() {
     test('a debug build with no define uses nexton-demo', () {
       expect(
         AppConstants.resolveBaseUrl(defined: '', debug: true),
-        'https://nexton-demo.nexton.work/api',
+        'https://nexton-demo.nexton.la/api',
       );
     });
 
-    test('a profile or release build with no define uses app.nexton.work', () {
+    test('a profile or release build with no define uses app.nexton.la', () {
       expect(
         AppConstants.resolveBaseUrl(defined: '', debug: false),
-        'https://app.nexton.work/api',
+        'https://app.nexton.la/api',
       );
     });
   });
