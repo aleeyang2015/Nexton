@@ -209,10 +209,10 @@ class AuthRepositoryImpl extends BaseRepository implements AuthRepository {
     });
   }
 
-  /// Note: the backend stamps `password_set_at`, which kills every outstanding
-  /// refresh token, while the current access token keeps working until it
-  /// expires. [AuthSessionNotifier.changePassword] signs in again with the new
-  /// password straight after, so the stored pair is one that still refreshes.
+  /// Note: the server ends the person's other sign-ins, and the stored pair
+  /// keeps working, its refresh included (#136).
+  /// [AuthSessionNotifier.changePassword] still signs in again with the new
+  /// password straight after, which is no longer needed.
   @override
   FutureResult<Unit> changePassword({
     required String currentPassword,

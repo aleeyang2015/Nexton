@@ -27,9 +27,8 @@ abstract class AuthRepository {
   /// Re-read the current profile (`GET /auth/me`) and refresh the cache.
   FutureResult<User> fetchProfile();
 
-  /// Set a new password. Invalidates every outstanding refresh token
-  /// server-side, so the caller signs in again with the new password to get a
-  /// pair that still refreshes.
+  /// Set a new password. The server ends the person's other sign-ins; this
+  /// phone's keeps working, its refresh included (#136).
   FutureResult<Unit> changePassword({
     required String currentPassword,
     required String newPassword,

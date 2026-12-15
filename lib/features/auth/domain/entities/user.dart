@@ -4,8 +4,8 @@ import 'package:equatable/equatable.dart';
 /// Holds no JSON concerns — that belongs to UserModel in the data layer.
 ///
 /// Shape follows `GET /auth/me` (see auth.md): `roles`, `permissions` and
-/// `modules` are **plural arrays lifted from the JWT claims**, so they only
-/// change after a refresh or a re-login — never mid-session.
+/// `modules` are **plural arrays the server reads live on every call** (#137),
+/// so they can change mid-session: the next time the App reads `/auth/me`.
 class User extends Equatable {
   final String id;
   final String tenantId;
