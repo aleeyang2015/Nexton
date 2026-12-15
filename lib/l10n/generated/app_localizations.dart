@@ -2606,6 +2606,12 @@ abstract class AppLocalizations {
   /// **'The check-in was rejected or cancelled; this can only be rejected'**
   String get apprCheckinNotApproved;
 
+  /// No description provided for @apprTimeInFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'The requested time has not come yet. Approve after that time, or reject. The request is still waiting.'**
+  String get apprTimeInFuture;
+
   /// No description provided for @apprEmployeeLabel.
   ///
   /// In en, this message translates to:
@@ -3961,6 +3967,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please check the date, times and shift part again'**
   String get attCorrectionInvalid;
+
+  /// No description provided for @attCorrectionTimeInFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'The time you asked for ({requestedAt}) has not come yet (now {companyNow}). Send the request after that time.'**
+  String attCorrectionTimeInFuture(String requestedAt, String companyNow);
 
   /// No description provided for @attCorrectionOutsideWindow.
   ///

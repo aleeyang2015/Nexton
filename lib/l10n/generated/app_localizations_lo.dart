@@ -1387,6 +1387,10 @@ class AppLocalizationsLo extends AppLocalizations {
       'ການລົງເວລາເຂົ້າຖືກປະຕິເສດ ຫຼື ຍົກເລີກແລ້ວ, ລາຍການນີ້ປະຕິເສດໄດ້ຢ່າງດຽວ';
 
   @override
+  String get apprTimeInFuture =>
+      'ເວລາທີ່ຂໍຍັງບໍ່ທັນມາເຖິງ — ອະນຸມັດໄດ້ຫຼັງຈາກເວລານັ້ນ ຫຼື ປະຕິເສດ. ຄຳຂໍຍັງລໍຖ້າອະນຸມັດຢູ່.';
+
+  @override
   String get apprEmployeeLabel => 'ພະນັກງານ';
 
   @override
@@ -2172,6 +2176,11 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get attCorrectionInvalid => 'ກະລຸນາກວດວັນທີ, ເວລາ ແລະ ຊ່ວງກະອີກຄັ້ງ';
+
+  @override
+  String attCorrectionTimeInFuture(String requestedAt, String companyNow) {
+    return 'ເວລາທີ່ຂໍ ($requestedAt) ຍັງບໍ່ທັນມາເຖິງ (ຕອນນີ້ $companyNow). ຍື່ນຄຳຂໍໄດ້ຫຼັງຈາກເວລານັ້ນ.';
+  }
 
   @override
   String attCorrectionOutsideWindow(String from, String to) {
