@@ -163,8 +163,8 @@ void main() {
           );
 
       expect(result.isSuccess, isTrue);
-      // The old refresh token died with the change; this is what stores a
-      // pair that still refreshes.
+      // The App still signs in again after the change, which stores a new
+      // pair (no longer needed since #136).
       expect(repository.loginCalls, 1);
       expect(repository.lastLoginEmail, 'somphone.vilaysone@nexton.la');
       expect(repository.lastLoginPassword, 'new-password');

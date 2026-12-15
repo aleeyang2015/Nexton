@@ -223,9 +223,9 @@ class AuthSessionNotifier extends AsyncNotifier<AuthSession> {
       return result;
     }
 
-    // Signed in again, and a report was held: it was about the old pair.
-    // Its clearing of the tokens may have landed on the new pair,
-    // so the session is the one that can be read back from what is stored.
+    // Signed in again, and a report was held, whatever it was about. Its
+    // clearing of the tokens may have landed on the new pair, so the session
+    // is the one that can be read back from what is stored.
     final stored = (await ref.read(restoreSessionUseCaseProvider)()).getOrElse(
       const AuthSession.unauthenticated(),
     );
