@@ -57,6 +57,46 @@ void main() {
     );
   });
 
+  group('CORRECTION_TIME_IN_FUTURE (#131)', () {
+    const details = {
+      'field': 'requested_clock_out',
+      'requested_at': '2026-11-23 17:00',
+      'company_now': '2026-11-23 12:00',
+    };
+
+    test('says the time asked for and the time now, both from the server', () {
+      final e = refused(422, 'CORRECTION_TIME_IN_FUTURE', details);
+      expect(
+        say(e),
+        'ເວລາທີ່ຂໍ (2026-11-23 17:00) ຍັງບໍ່ທັນມາເຖິງ '
+        '(ຕອນນີ້ 2026-11-23 12:00). ຍື່ນຄຳຂໍໄດ້ຫຼັງຈາກເວລານັ້ນ.',
+      );
+      expect(
+        say(e, lao: false),
+        'The time you asked for (2026-11-23 17:00) has not come yet '
+        '(now 2026-11-23 12:00). Send the request after that time.',
+      );
+      expect(
+        (CorrectionErrorCode.fromResponse(e)! as ValidationFailure).code,
+        'CORRECTION_TIME_IN_FUTURE',
+      );
+    });
+
+    for (final missing in ['requested_at', 'company_now']) {
+      test('no $missing, or a blank one: the general text', () {
+        for (final sent in [
+          {...details}..remove(missing),
+          {...details, missing: ' '},
+        ]) {
+          expect(
+            say(refused(422, 'CORRECTION_TIME_IN_FUTURE', sent)),
+            lo.attCorrectionInvalid,
+          );
+        }
+      });
+    }
+  });
+
   test(
     'a 422 with no field map still maps: check the date, times and part',
     () {
@@ -118,6 +158,12 @@ void main() {
         refused(422, 'CORRECTION_DATE_OUT_OF_RANGE', {
           'earliest_date': '2026-10-18',
           'latest_date': '2026-11-17',
+        }),
+      )!,
+      CorrectionErrorCode.fromResponse(
+        refused(422, 'CORRECTION_TIME_IN_FUTURE', {
+          'requested_at': '2026-11-23 17:00',
+          'company_now': '2026-11-23 12:00',
         }),
       )!,
       CorrectionErrorCode.fromResponse(refused(422, 'VALIDATION_ERROR'))!,

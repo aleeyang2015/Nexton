@@ -17,6 +17,10 @@ class CorrectionErrorCode {
   static const String tokenOutOfRange = 'correctionOutOfRange';
   static const String tokenInvalid = 'correctionInvalid';
 
+  /// `CORRECTION_TIME_IN_FUTURE` (#131): a time asked for has not come yet,
+  /// by the company's clock. Carries that time and the company's time now.
+  static const String tokenTimeInFuture = 'correctionTimeInFuture';
+
   /// `GET correction-requests/:id` answered 404: gone, or not the caller's
   /// to see (#45). Said with #37's "this request is not available".
   static const String tokenRequestGone = 'correctionRequestGone';
@@ -41,6 +45,7 @@ class CorrectionErrorCode {
       tokenTooEarly,
       tokenOutOfRange,
       tokenInvalid,
+      tokenTimeInFuture,
     };
     if (!tokens.contains(parts.first)) return null;
     return (token: parts.first, values: parts.sublist(1));
@@ -74,6 +79,17 @@ class CorrectionErrorCode {
           message: earliest.isEmpty || latest.isEmpty
               ? encode(tokenInvalid)
               : encode(tokenOutOfRange, [earliest, latest]),
+          code: code,
+        );
+      // Both as the server wrote them (`YYYY-MM-DD HH:MM`, company time): on
+      // a night shift the time asked for may be on the next day.
+      case 'CORRECTION_TIME_IN_FUTURE':
+        final requestedAt = _text(details['requested_at']);
+        final companyNow = _text(details['company_now']);
+        return Failure.validation(
+          message: requestedAt.isEmpty || companyNow.isEmpty
+              ? encode(tokenInvalid)
+              : encode(tokenTimeInFuture, [requestedAt, companyNow]),
           code: code,
         );
     }

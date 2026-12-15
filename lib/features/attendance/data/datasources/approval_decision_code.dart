@@ -14,6 +14,7 @@ class ApprovalDecisionCode {
   static const String notApprover = 'NOT_APPROVER';
   static const String employeeNotFound = 'EMPLOYEE_NOT_FOUND';
   static const String tooEarlyCheckin = 'TOO_EARLY_CHECKIN';
+  static const String correctionTimeInFuture = 'CORRECTION_TIME_IN_FUTURE';
 
   /// Someone already decided it (`NOT_PENDING`): the row goes and the lists
   /// are read again.
@@ -31,6 +32,11 @@ class ApprovalDecisionCode {
   /// #8's "it isn't time to clock in yet"; off-site has its own words.
   static const String tokenTooEarlyCheckin = 'apprTooEarlyCheckin';
 
+  /// `CORRECTION_TIME_IN_FUTURE` (#131): the last approval would write a
+  /// time that has not come yet. Nothing is written and the request stays
+  /// waiting, so the row stays. "Forgot to scan" only.
+  static const String tokenTimeInFuture = 'apprTimeInFuture';
+
   /// Wire code → client token, for approve and reject: the entries both
   /// kinds share. `TOO_EARLY_CHECKIN` each kind words itself
   /// ([correctionTokenByWire], `OffsiteErrorCode.decisionTokenByWire`).
@@ -41,11 +47,12 @@ class ApprovalDecisionCode {
     employeeNotFound: LeaveErrorCode.tokenEmployeeNotFound,
   };
 
-  /// The "forgot to scan" decisions' table (#47): the shared one, and #8's
-  /// too-early text.
+  /// The "forgot to scan" decisions' table (#47): the shared one, #8's
+  /// too-early text, and a time that has not come yet (#131).
   static const Map<String, String> correctionTokenByWire = {
     ...tokenByWire,
     tooEarlyCheckin: tokenTooEarlyCheckin,
+    correctionTimeInFuture: tokenTimeInFuture,
   };
 
   /// The refusals that mean the request moved on without this approver: it

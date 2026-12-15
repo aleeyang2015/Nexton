@@ -253,6 +253,28 @@ void main() {
       expect(waitingIds(), ['tc-1']);
     });
 
+    test('CORRECTION_TIME_IN_FUTURE: the request stays waiting, so the row '
+        'and its buttons stay (#131)', () async {
+      await start();
+      repository.approveTimeCorrectionResult = const Result.failure(
+        Failure.validation(
+          message: ApprovalDecisionCode.tokenTimeInFuture,
+          code: 'CORRECTION_TIME_IN_FUTURE',
+        ),
+      );
+      final before = repository.timeCorrectionApprovalsCalls.length;
+
+      final result = await decision('tc-1').approve(correctionForApproval());
+      await pumpEventQueue();
+
+      expect(result!.failureOrNull, isNotNull);
+      expect(repository.timeCorrectionApprovalsCalls.length, before);
+      expect(waitingIds(), ['tc-1']);
+      final lists = container.read(timeCorrectionApprovalsNotifierProvider);
+      expect(lists.notMineIds, isEmpty);
+      expect(lists.rejectOnlyIds, isEmpty);
+    });
+
     test('NOT_APPROVER: "your own" on the approver\'s own; buttons go', () async {
       await start();
       repository.approveTimeCorrectionResult = const Result.failure(

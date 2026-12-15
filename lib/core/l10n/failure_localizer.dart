@@ -114,6 +114,8 @@ String? _byValidationCode(AppLocalizations l10n, String code) {
       return l10n.apprCannotDecideOwn;
     case 'apprTooEarlyCheckin':
       return l10n.ruleTooEarlyCheckin;
+    case 'apprTimeInFuture':
+      return l10n.apprTimeInFuture;
     // An OT reject with no reason (#49).
     case 'apprReasonRequired':
       return l10n.apprReasonRequired;
@@ -299,6 +301,7 @@ String? _byCorrection(AppLocalizations l10n, String message) {
     'correctionTooEarly' => l10n.attCorrectionTooEarly(at(0)),
     'correctionOutOfRange' => l10n.attCorrectionOutOfRange(at(0), at(1)),
     'correctionInvalid' => l10n.attCorrectionInvalid,
+    'correctionTimeInFuture' => l10n.attCorrectionTimeInFuture(at(0), at(1)),
     _ => null,
   };
 }

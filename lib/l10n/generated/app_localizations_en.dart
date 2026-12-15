@@ -1395,6 +1395,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The check-in was rejected or cancelled; this can only be rejected';
 
   @override
+  String get apprTimeInFuture =>
+      'The requested time has not come yet. Approve after that time, or reject. The request is still waiting.';
+
+  @override
   String get apprEmployeeLabel => 'Employee';
 
   @override
@@ -2187,6 +2191,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get attCorrectionInvalid =>
       'Please check the date, times and shift part again';
+
+  @override
+  String attCorrectionTimeInFuture(String requestedAt, String companyNow) {
+    return 'The time you asked for ($requestedAt) has not come yet (now $companyNow). Send the request after that time.';
+  }
 
   @override
   String attCorrectionOutsideWindow(String from, String to) {
