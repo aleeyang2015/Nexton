@@ -343,7 +343,7 @@ Wrong current password is **400 `PASSWORD_MISMATCH`** (not 401/403); since `isAu
 | 3 | `next === current` | `next` → `auth.newMustDiffer` |
 | 4 | `confirm !== next` | `confirm` → `auth.passwordsDoNotMatch` |
 
-`canSubmit` requires all three fields non-empty and `!isSubmitting`. A server-side error is surfaced under the **current-password** field (change-password failures are nearly always "current password wrong"). The screen also renders a "Sign out" action that calls `useAuthStore.logout()`.
+`canSubmit` requires all three fields non-empty and `!isSubmitting`. A server-side error is surfaced under the **current-password** field (change-password failures are nearly always "current password wrong"), except a 422 that names `new_password`: it goes under the new-password field, and the typed current password stays. The screen also renders a "Sign out" action that calls `useAuthStore.logout()`.
 
 > Note: the client rejects `next === current` (rule 3), but the backend does **not** enforce new-≠-old — it would accept re-setting the same password. The app's extra guard is stricter than the server.
 
