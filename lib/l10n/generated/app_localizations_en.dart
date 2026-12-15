@@ -518,6 +518,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passwordRequired => 'Please enter your password';
 
   @override
+  String passwordTooLong(int max, int maxLao) {
+    return 'Password is too long: at most $max English letters or $maxLao Lao letters';
+  }
+
+  @override
   String passwordTooShort(int min) {
     return 'Password must be at least $min characters';
   }

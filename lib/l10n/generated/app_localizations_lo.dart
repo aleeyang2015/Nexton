@@ -515,6 +515,11 @@ class AppLocalizationsLo extends AppLocalizations {
   String get passwordRequired => 'ກະລຸນາປ້ອນລະຫັດຜ່ານ';
 
   @override
+  String passwordTooLong(int max, int maxLao) {
+    return 'ລະຫັດຜ່ານຍາວເກີນໄປ: ບໍ່ເກີນ $max ຕົວອັກສອນອັງກິດ ຫຼື $maxLao ຕົວອັກສອນລາວ';
+  }
+
+  @override
   String passwordTooShort(int min) {
     return 'ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ $min ຕົວອັກສອນ';
   }

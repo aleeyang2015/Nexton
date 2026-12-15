@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:next_on/core/errors/failure.dart';
+import 'package:next_on/core/network/api_error_mapper.dart';
 import 'package:next_on/core/utils/result.dart';
 import 'package:next_on/core/widgets/app_toast.dart';
 import 'package:next_on/features/auth/auth_providers.dart';
@@ -144,6 +146,30 @@ void main() {
     expect(repository.changePasswordCalls, 0);
   });
 
+  testWidgets('a new password over 72 bytes is rejected before the API is '
+      'called, with the limit in letters (#139)', (tester) async {
+    final tooLong = 'ກ' * 25;
+    await pumpPage(tester);
+    await fillForm(
+      tester,
+      current: 'current-pass',
+      next: tooLong,
+      confirm: tooLong,
+    );
+
+    await tester.tap(find.text(_submitLabel));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'ລະຫັດຜ່ານຍາວເກີນໄປ: ບໍ່ເກີນ 72 ຕົວອັກສອນອັງກິດ '
+        'ຫຼື 24 ຕົວອັກສອນລາວ',
+      ),
+      findsOneWidget,
+    );
+    expect(repository.changePasswordCalls, 0);
+  });
+
   testWidgets('a mismatched confirmation is reported on its own field', (
     tester,
   ) async {
@@ -226,6 +252,53 @@ void main() {
     expect(tester.widget<TextField>(fieldAt(0)).controller!.text, isEmpty);
     // Still stuck on the screen.
     expect(find.byType(ChangePasswordPage), findsOneWidget);
+  });
+
+  testWidgets('the server\'s own 422 on the new password lands under that '
+      'field, and the current password stays (#139)', (tester) async {
+    final options = RequestOptions(path: '/auth/change-password');
+    const said =
+        'Password must be 8 to 72 characters; for the 72 limit a Lao letter '
+        'counts as 3.';
+    repository.changePasswordResult = Result.failure(
+      ApiErrorMapper.fromDioException(
+        DioException(
+          requestOptions: options,
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: options,
+            statusCode: 422,
+            data: {
+              'success': false,
+              'error': {'code': 'VALIDATION_ERROR', 'message': said},
+              'errors': {
+                'new_password': [said],
+              },
+            },
+          ),
+        ),
+      ),
+    );
+    await pumpPage(tester);
+    await fillForm(
+      tester,
+      current: 'current-pass',
+      next: 'new-password',
+      confirm: 'new-password',
+    );
+
+    await tester.tap(find.text(_submitLabel));
+    await tester.pumpAndSettle();
+
+    AuthPasswordField field(int index) =>
+        tester.widget(find.byType(AuthPasswordField).at(index));
+    expect(repository.changePasswordCalls, 1);
+    expect(field(1).errorText, said);
+    expect(field(0).errorText, isNull);
+    expect(
+      tester.widget<TextField>(fieldAt(0)).controller!.text,
+      'current-pass',
+    );
   });
 
   testWidgets('a transport failure surfaces as a toast', (tester) async {

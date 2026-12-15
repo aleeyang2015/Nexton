@@ -11,6 +11,7 @@ class ValidationCode {
   static const String emailInvalid = 'emailInvalid';
   static const String passwordRequired = 'passwordRequired';
   static const String passwordTooShort = 'passwordTooShort';
+  static const String passwordTooLong = 'passwordTooLong';
   static const String currentPasswordRequired = 'currentPasswordRequired';
   static const String newPasswordSameAsCurrent = 'newPasswordSameAsCurrent';
   static const String confirmPasswordMismatch = 'confirmPasswordMismatch';

@@ -43,7 +43,7 @@ class ChangePasswordNotifier extends AutoDisposeNotifier<ChangePasswordState> {
     state = state.copyWith(obscureConfirm: !state.obscureConfirm);
   }
 
-  /// Runs the four client rules, then the call. The session notifier is what
+  /// Runs the client rules, then the call. The session notifier is what
   /// actually clears `must_change_password`; this only reports the outcome.
   Future<void> submit() async {
     if (!state.canSubmit) return;

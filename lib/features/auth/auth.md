@@ -25,7 +25,7 @@ Concrete places where the live backend differs from what this doc previously cla
 - **The backend confirms plural `roles` / `permissions`** — `UserClaims` (claims.go) and the `/auth/me` map both use plural arrays; there is no singular `role` field on the wire. (The backend's own `docs/api/auth.md` is **stale** — it shows singular `role`, its login-response example omits `must_change_password`, and its `/me` example omits `user_id`, `permissions`, and `employee_id`. Note its `/me` example *does* still include `first_name`/`last_name`, so those are not among the omissions. The newer `docs/api/mobile-app-endpoints.md` §2 already lists the correct plural `roles[]`/`permissions[]` + `user_id` + `employee_id`. Trust the code, not the stale `auth.md`.)
 - **Login is throttled (429).** `POST /auth/login` runs a Redis sliding-window limiter keyed by client IP before it even reads the body: **5 failed attempts per 15-minute window**, and the 6th is rejected **429 `TOO_MANY_LOGIN_ATTEMPTS`** with a `Retry-After` header (`internal/platform/auth/throttle.go`). Only `INVALID_CREDENTIALS` bumps the counter; a successful login resets it. The app's `isAuthFailure` covers 400/401/403/422 but **not 429**, so a throttled response is classified `network` (the app keeps the typed password) and its message surfaces via `parseErrorMessage`.
 - **Wrong current password on change-password → 400 `PASSWORD_MISMATCH`** (not 401/403). The app's `isAuthFailure` includes 400, so this is correctly treated as an auth failure and shown under the current-password field.
-- **`new_password` `strongpassword` rule == "min 8 chars".** Despite the name, `validateStrongPassword` (`pkg/validator/validator.go`) only enforces `len >= 8` — no complexity requirement today (its failure message is literally "Password must be at least 8 characters."). This matches the app's client-side `MIN_PASSWORD_LENGTH = 8`, so a password that passes the client check will not be rejected by the backend length rule. (The backend's own `docs/api/mobile-app-endpoints.md` §2 mislabels this as "length + complexity" — also stale.)
+- **`new_password` `strongpassword` rule == "8 characters to 72 bytes".** Despite the name, `validateStrongPassword` (`pkg/validator/validator.go`) only checks the length — no complexity requirement today. The top limit is live since 10 Dec 2026 (issue #139): the hash takes 72 bytes, and a Lao letter is 3 of them, so at most 72 English or 24 Lao letters. Its failure message is "Password must be 8 to 72 characters; for the 72 limit a Lao letter counts as 3." (before, a longer one was a `500`). The app checks both ends before sending (`AppConstants.minPasswordLength`, `AppConstants.maxPasswordBytes`), so a password that passes the client check will not be rejected by the backend length rule. (The backend's own `docs/api/mobile-app-endpoints.md` §2 mislabels this as "length + complexity" — also stale.)
 - **Login/refresh also set an HttpOnly `nexton_access_token` cookie (backend-only).** `writeAccessTokenCookie` mirrors the access token into a cookie for SSR/edge frontends. The mobile app ignores cookies and uses the JSON tokens + SecureStore.
 - **Standard envelope has no `error: null` / `meta` on plain success.** `APIResponse` uses `omitempty` on `data`, `error`, and `meta` (`pkg/httputil/response.go`), so a success body is just `{ "success": true, "data": … }` and an error body is `{ "success": false, "error": { code, message, details? } }`. A 422 additionally carries top-level `message` and `errors: { field: [msg] }` (Laravel-style). (The backend's own `docs/api/mobile-app-endpoints.md` §1 shows `"error": null` + a `meta` block on the success example — that too is stale; `omitempty` drops both keys.)
 
@@ -298,7 +298,7 @@ Authorization: Bearer <access_token>
 X-Tenant-Slug: nexton-vientiane   # dev-only override; ignored in prod
 ```
 
-**Request** — note snake_case keys. Backend struct `auth.ChangePasswordRequest`: `current_password` is `required`; `new_password` is `required,strongpassword` (= min 8 chars, no complexity rule today).
+**Request** — note snake_case keys. Backend struct `auth.ChangePasswordRequest`: `current_password` is `required`; `new_password` is `required,strongpassword` (= 8 characters to 72 bytes, no complexity rule today).
 
 ```json
 {
@@ -325,7 +325,7 @@ On success the store sets `status: 'authenticated'` and `changePassword` returns
 | Status | `error.code` | When |
 |---|---|---|
 | 400 | `INVALID_REQUEST` | Malformed JSON body |
-| 422 | `VALIDATION_ERROR` | Missing `current_password`/`new_password`, or `new_password` shorter than 8 |
+| 422 | `VALIDATION_ERROR` | Missing `current_password`/`new_password`, or `new_password` shorter than 8 characters or longer than 72 bytes |
 | 400 | `PASSWORD_MISMATCH` | `current_password` is incorrect |
 | 404 | `NOT_FOUND` | User row not found for the token's `user_id` (rare) |
 | 401 | (middleware) | Missing/invalid access token |
@@ -333,12 +333,13 @@ On success the store sets `status: 'authenticated'` and `changePassword` returns
 
 Wrong current password is **400 `PASSWORD_MISMATCH`** (not 401/403); since `isAuthFailure` includes 400 this is still treated as an auth-class error by the app.
 
-**Client-side validation** — `ChangePasswordScreen`'s module-level `validate(current, next, confirm)` runs before the call, short-circuiting in this exact order (`MIN_PASSWORD_LENGTH = 8`, which matches the backend's `strongpassword` length check):
+**Client-side validation** — `ChangePasswordScreen`'s module-level `validate(current, next, confirm)` runs before the call, short-circuiting in this exact order (at least 8 characters and at most 72 bytes, which matches the backend's `strongpassword` length check):
 
 | Order | Condition | Field / message key |
 |---|---|---|
 | 1 | `current.length === 0` | `current` → `auth.enterCurrentPassword` |
 | 2 | `next.length < 8` | `next` → `auth.passwordMinLength` |
+| 2b | `next` over 72 bytes in UTF-8 (#139) | `next` → `passwordTooLong` |
 | 3 | `next === current` | `next` → `auth.newMustDiffer` |
 | 4 | `confirm !== next` | `confirm` → `auth.passwordsDoNotMatch` |
 

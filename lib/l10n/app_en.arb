@@ -200,6 +200,8 @@
   "emailRequired": "Please enter your email",
   "emailInvalid": "Invalid email format",
   "passwordRequired": "Please enter your password",
+  "passwordTooLong": "Password is too long: at most {max} English letters or {maxLao} Lao letters",
+  "@passwordTooLong": {"placeholders": {"max": {"type": "int"}, "maxLao": {"type": "int"}}},
   "passwordTooShort": "Password must be at least {min} characters",
   "@passwordTooShort": {
     "placeholders": {"min": {"type": "int"}}

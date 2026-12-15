@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/validation_codes.dart';
@@ -46,6 +48,16 @@ class ChangePasswordParams extends BaseParams {
       return Result.failure(
         Failure.validation(
           message: ValidationCode.passwordTooShort,
+          field: ChangePasswordFields.next,
+        ),
+      );
+    }
+
+    // Counted in bytes, as the server does: a Lao letter is 3 (#139).
+    if (utf8.encode(newPassword).length > AppConstants.maxPasswordBytes) {
+      return Result.failure(
+        Failure.validation(
+          message: ValidationCode.passwordTooLong,
           field: ChangePasswordFields.next,
         ),
       );
