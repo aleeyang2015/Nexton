@@ -12,7 +12,9 @@ import 'package:next_on/features/attendance/data/datasources/attendance_remote_d
 import 'package:next_on/features/attendance/data/datasources/correction_error_code.dart';
 import 'package:next_on/features/attendance/data/datasources/offsite_error_code.dart';
 import 'package:next_on/features/attendance/data/repositories/attendance_repository_impl.dart';
+import 'package:next_on/features/attendance/domain/entities/time_correction_request.dart';
 import 'package:next_on/features/attendance/domain/entities/time_correction_status.dart';
+import 'package:next_on/features/attendance/domain/entities/time_correction_type.dart';
 import 'package:next_on/features/time_off/data/datasources/leave_error_code.dart';
 import 'package:next_on/l10n/generated/app_localizations_en.dart';
 import 'package:next_on/l10n/generated/app_localizations_lo.dart';
@@ -121,6 +123,42 @@ void main() {
       failure.localize(AppLocalizationsLo()),
       'ເວລາທີ່ຂໍຍັງບໍ່ທັນມາເຖິງ — ອະນຸມັດໄດ້ຫຼັງຈາກເວລານັ້ນ ຫຼື ປະຕິເສດ. '
       'ຄຳຂໍຍັງລໍຖ້າອະນຸມັດຢູ່.',
+    );
+  });
+
+  // The other door of the same refusal: the code's own mapping is tested in
+  // `correction_error_code_test.dart`; this is that it reaches the user.
+  test('sending one: the 422 comes out of the repository in plain words '
+      '(#131)', () async {
+    adapter
+      ..status = 422
+      ..body = {
+        'success': false,
+        'error': {
+          'code': 'CORRECTION_TIME_IN_FUTURE',
+          'message': 'server english',
+          'details': {
+            'field': 'requested_clock_out',
+            'requested_at': '2026-11-23 17:00',
+            'company_now': '2026-11-23 12:00',
+          },
+        },
+      };
+
+    final failure = (await repository.submitTimeCorrection(
+      TimeCorrectionRequest(
+        date: DateTime(2026, 11, 23),
+        type: TimeCorrectionType.forgotClockOut,
+        shiftDetailId: 'sd-1',
+        clockIn: null,
+        clockOut: const Duration(hours: 17),
+        reason: 'forgot',
+      ),
+    )).failureOrNull!;
+
+    expect(
+      failure.localize(en),
+      en.attCorrectionTimeInFuture('2026-11-23 17:00', '2026-11-23 12:00'),
     );
   });
 
