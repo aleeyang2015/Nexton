@@ -53,7 +53,8 @@ class ChangePasswordParams extends BaseParams {
       );
     }
 
-    // Counted in bytes, as the server does: a Lao letter is 3 (#139).
+    // Counted in bytes, as the server does: a Lao letter or mark is 3
+    // (#139).
     if (utf8.encode(newPassword).length > AppConstants.maxPasswordBytes) {
       return Result.failure(
         Failure.validation(

@@ -147,7 +147,7 @@ void main() {
   });
 
   testWidgets('a new password over 72 bytes is rejected before the API is '
-      'called, with the limit in letters (#139)', (tester) async {
+      'called, and the text says how Lao letters count (#139)', (tester) async {
     final tooLong = 'ກ' * 25;
     await pumpPage(tester);
     await fillForm(
@@ -162,8 +162,8 @@ void main() {
 
     expect(
       find.text(
-        'ລະຫັດຜ່ານຍາວເກີນໄປ: ບໍ່ເກີນ 72 ຕົວອັກສອນອັງກິດ '
-        'ຫຼື 24 ຕົວອັກສອນລາວ',
+        'ຍາວເກີນໄປ: ບໍ່ເກີນ 72 ຕົວ. ຕົວອັກສອນ, ສະຫຼະ ຫຼື ວັນນະຍຸດລາວ '
+        'ນັບເປັນ 3.',
       ),
       findsOneWidget,
     );

@@ -71,6 +71,10 @@ void main() {
         ('25 Lao letters (75 bytes)', 'ກ' * 25),
         ('73 English letters', 'a' * 73),
         ('24 Lao letters and one English (73 bytes)', '${'ກ' * 24}a'),
+        // Vowel and tone marks are 3 bytes each too: 19 letters as read.
+        ('a Lao phrase of 25 letters and marks', 'ຂ້ອຍຮັກປະເທດລາວຫຼາຍທີ່ສຸດ'),
+        ('19 emoji (76 bytes)', '😀' * 19),
+        ('72 letters and a space, which is sent too', '${'a' * 72} '),
       ]) {
         test('$name: refused on the new password', () {
           // Unconfirmed too: the length is the one reported.
@@ -85,6 +89,7 @@ void main() {
       for (final (name, longest) in [
         ('24 Lao letters', 'ກ' * 24),
         ('72 English letters', 'a' * 72),
+        ('18 emoji', '😀' * 18),
       ]) {
         test('$name (72 bytes): accepted', () {
           expect(_validate('current-pass', longest, longest), isNull);

@@ -60,7 +60,7 @@ String? _byValidationCode(AppLocalizations l10n, String code) {
     case ValidationCode.passwordTooLong:
       return l10n.passwordTooLong(
         AppConstants.maxPasswordBytes,
-        AppConstants.maxPasswordBytes ~/ AppConstants.bytesPerLaoLetter,
+        AppConstants.bytesPerLaoLetter,
       );
     case ValidationCode.currentPasswordRequired:
       return l10n.currentPasswordRequired;

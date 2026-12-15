@@ -1037,8 +1037,8 @@ abstract class AppLocalizations {
   /// No description provided for @passwordTooLong.
   ///
   /// In en, this message translates to:
-  /// **'Password is too long: at most {max} English letters or {maxLao} Lao letters'**
-  String passwordTooLong(int max, int maxLao);
+  /// **'Too long: at most {max}. A Lao letter, vowel or tone mark counts as {lao}.'**
+  String passwordTooLong(int max, int lao);
 
   /// No description provided for @passwordTooShort.
   ///
