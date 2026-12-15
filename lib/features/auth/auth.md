@@ -20,7 +20,7 @@ Concrete places where the live backend differs from what this doc previously cla
 - **Refresh response also carries `expires_at` (backend-only).** `auth.TokenPair` (claims.go) is `{ access_token, refresh_token, expires_at }`. The app's `RefreshPayload` ignores `expires_at`.
 - **`/auth/me` does NOT return `profile_photo_url`, `department_name`, or `position_title`.** The handler returns a fixed map of exactly `{ id, user_id, tenant_id, email, first_name, last_name, roles, modules, permissions, employee_id }` (server.go ~L406). The app's `User` type declares `profile_photo_url?`, `department_name?`, `position_title?`, but `/auth/me` never populates them — they are always `undefined` from this call. Those richer fields live on the Core HR employee record (`GET /core_hr/employees/:id`), not on the auth profile.
 - **`/auth/me` returns a duplicate `user_id` (backend-only).** The map carries both `id` and `user_id` set to the same `claims.UserID`; the app reads only `id`.
-- **`/auth/me` `roles`/`permissions`/`modules` come from the JWT claims, not a fresh DB read.** They are baked into the access token at login/refresh (`getUserAccess` → `user_roles → role_permissions`; `getUserModules` → subscription). A role/permission/module change is **not** reflected by `/auth/me` until the next `/auth/refresh` or re-login. Only `first_name`, `last_name`, and `employee_id` are re-queried live from the DB per `/me` call.
+- **Roles, rights and plan modules are read on every call, not from the token** (live since 6 Dec 2026, issue #137). A right taken away answers `403 FORBIDDEN` on the next call, and a module removed from the plan `403 MODULE_NOT_ACTIVE`; one that is given works at once, with the same token. `/auth/me` reads `roles`, `permissions`, `modules` and `email` live too, as it does `first_name`, `last_name` and `employee_id`, so the App sees a change the next time it reads `/auth/me` (at start, and when it comes back from the background). `admin`, `super_admin`, `superadmin` and `hr_manager` appear in `roles` only for the company's built-in roles. If the rights cannot be read (database down), the answer is `503 SERVICE_UNAVAILABLE`: try again, do not sign out.
 - **`/auth/me` `employee_id` is nullable, and is found the way the server checks "is this your own record"** (live since 17 Nov 2026, Nexton-Backend PR #273; issue #75). It is a Go `*string`. The handler takes, in order: (1) the live staff record whose account link (`employees.user_id`) is the login; (2) else the live staff record whose work email is the login email (capitals ignored, an exact match first); (3) else the live staff record whose id is the login id. It **no longer reads the login's stored `users.employee_id`**: a login linked only that way now gets `null`. No match, or a company database that cannot be reached, is still `200` with `employee_id: null`. `id` (= `user_id`) ≠ `employee_id` (the backend's `docs/api/mobile-app-endpoints.md` §2, §7). **The App reads it** (`User.employeeId`) to tell the signed-in user's own request from someone else's: `ApproverAccess` (`features/approvals/domain/approver_access.dart`), `leaveOwnEmployeeIdProvider`, `attendanceOwnEmployeeIdProvider`, the leave and "forgot to scan" request pages, and the "My team" lists. With `null` nothing breaks and the server still decides, but the App then shows that login no Approvals entry (`canSeeApprovals` needs a staff record, for heads, HR and admins alike) and no Approve or Reject buttons, since it cannot tell which step is theirs.
 - **The backend confirms plural `roles` / `permissions`** — `UserClaims` (claims.go) and the `/auth/me` map both use plural arrays; there is no singular `role` field on the wire. (The backend's own `docs/api/auth.md` is **stale** — it shows singular `role`, its login-response example omits `must_change_password`, and its `/me` example omits `user_id`, `permissions`, and `employee_id`. Note its `/me` example *does* still include `first_name`/`last_name`, so those are not among the omissions. The newer `docs/api/mobile-app-endpoints.md` §2 already lists the correct plural `roles[]`/`permissions[]` + `user_id` + `employee_id`. Trust the code, not the stale `auth.md`.)
 - **Login is throttled (429).** `POST /auth/login` runs a Redis sliding-window limiter keyed by client IP before it even reads the body: **5 failed attempts per 15-minute window**, and the 6th is rejected **429 `TOO_MANY_LOGIN_ATTEMPTS`** with a `Retry-After` header (`internal/platform/auth/throttle.go`). Only `INVALID_CREDENTIALS` bumps the counter; a successful login resets it. The app's `isAuthFailure` covers 400/401/403/422 but **not 429**, so a throttled response is classified `network` (the app keeps the typed password) and its message surfaces via `parseErrorMessage`.
@@ -158,7 +158,7 @@ Authorization: Bearer <access_token>   # attached by the request interceptor; mu
 X-Tenant-Slug: nexton-vientiane        # dev-only override; ignored in prod
 ```
 
-The middleware requires a Bearer access token (`claims.Subject == "access"`) whose `aud` is admin **or** tenant, and — when the token carries a `sid` and a Redis session store is wired — that the session has not been revoked (else `401 SESSION_EXPIRED`).
+The middleware requires a Bearer access token (`claims.Subject == "access"`) whose `aud` is admin **or** tenant, and whose sign-in is still open on the server (since 6 Dec 2026, issue #136). An ended or expired sign-in, or an old token with no sign-in id, answers `401 SESSION_EXPIRED`. A restart of the server's cache no longer signs anyone out.
 
 **Request:** no body. `bootstrap()` passes an `AbortSignal` from a 5s `AbortController` (`BOOTSTRAP_TIMEOUT_MS = 5000`) **only** on the no-cached-user path; the optimistic (cached-user present) path and `login()`/foreground calls pass no signal.
 
@@ -183,7 +183,7 @@ The middleware requires a Bearer access token (`claims.Subject == "access"`) who
 ```
 
 - `user_id` is a **backend-only** duplicate of `id`; the app reads only `id`.
-- `roles`, `permissions`, `modules` are lifted from the **JWT claims** (baked at login/refresh), not re-queried per call.
+- `roles`, `permissions`, `modules` and `email` are read live on every call (since 6 Dec 2026, #137), not taken from the token.
 - `first_name`, `last_name`, `employee_id` **are** re-queried live from the DB. `employee_id` is the live staff record found by the account link (`employees.user_id`), else by work email = login email, else by id = login id; it is `null` when none matches or the company database cannot be reached. The login's stored `users.employee_id` is not read (since 17 Nov 2026).
 - **Not present:** `profile_photo_url`, `department_name`, `position_title` — the app's `User` type declares them but `/auth/me` never sends them.
 
@@ -281,7 +281,12 @@ interface RefreshPayload {
 
 **Errors:** the backend returns `401 INVALID_TOKEN` (parse failure, wrong subject, expired, unknown user) or `403 USER_INACTIVE`; malformed/empty bodies give `400 INVALID_REQUEST` / `422 VALIDATION_ERROR`. Any thrown error, or an unexpected shape from `unwrapRefresh`, results in `clearTokens()` + `null` return, which makes the interceptor call `forceLogout()`. If the refresh endpoint itself returns `401`, the interceptor short-circuits straight to `forceLogout()` (no retry loop).
 
-> **Backend quirk — refresh tokens die on password change.** `RefreshToken` rejects any refresh token whose `iat` predates the user's `password_set_at` (`service.go` L327). Because `PUT /auth/change-password` (and admin password reset) stamp `password_set_at = NOW()`, every outstanding refresh token is invalidated the moment a password changes — the next refresh returns `401 INVALID_TOKEN` and the app force-logs-out. A fresh access + refresh pair is only minted by the change-password call's own follow-up, not by this endpoint.
+> **What a password change ends** (live since 6 Dec 2026, issue #136).
+> - `PUT /auth/change-password` ends the person's **other** sign-ins. **This phone's keeps working, its refresh included.**
+> - An HR or admin password reset ends **every** sign-in of that login: the next call answers `401 SESSION_EXPIRED` and the refresh `401 INVALID_TOKEN`, and the App goes to the sign-in screen.
+> - `400 PASSWORD_MISMATCH` on a change can also mean that HR reset the password at the same moment. Nothing changes then.
+>
+> The App still signs in again right after a change (`AuthSessionNotifier.changePassword`), from when the change ended this phone's refresh token too. It is no longer needed, and it leaves this phone's old sign-in open and unused until it expires (30 days; it shows on the online-users screen).
 
 ---
 
@@ -313,7 +318,7 @@ X-Tenant-Slug: nexton-vientiane   # dev-only override; ignored in prod
 { "success": true, "data": { "message": "Password changed successfully" } }
 ```
 
-On success the store sets `status: 'authenticated'` and `changePassword` returns `null`. Backend side effects: `password_hash` updated, `must_change_password = false`, `password_set_at = NOW()` (which invalidates all outstanding refresh tokens — see the refresh quirk above).
+On success the store sets `status: 'authenticated'` and `changePassword` returns `null`. Backend side effects: `password_hash` updated, `must_change_password = false`, and the person's other sign-ins end; this phone's does not (see "What a password change ends" above).
 
 **Hook & caching / flow** (store action):
 

@@ -94,23 +94,23 @@ class AuthSessionNotifier extends AsyncNotifier<AuthSession> {
   /// Sets a new password and, on success, releases the session out of
   /// [AuthStatus.mustChangePassword].
   ///
-  /// The backend stamps `password_set_at`, which kills every refresh token
-  /// issued before the change, while the access token keeps working until it
-  /// expires. Left alone, the session would die mid-task weeks later. So this
-  /// signs in again at once with the user's email and the new password, which
-  /// stores a pair that still refreshes and reloads the profile. The new
-  /// password is held only for that call.
+  /// This signs in again at once with the user's email and the new password,
+  /// which stores a new pair and reloads the profile. The new password is
+  /// held only for that call. It dates from when the change ended this
+  /// phone's refresh token too. Since 6 Dec 2026 the server ends only the
+  /// person's other sign-ins and the old pair keeps working (#136), so it is
+  /// no longer needed, and the old sign-in stays open, unused, until it
+  /// expires.
   ///
   /// When that sign-in fails the password *has* changed, so the session ends
   /// with [SessionEndReason.passwordChanged] and the sign-in screen asks for
   /// the new one.
   ///
-  /// From the moment the server takes the new password until that sign-in
-  /// has stored its pair, the refresh token on the phone is a dead one. A
-  /// request refused in that gap makes the network layer try it, be refused,
-  /// and report the session lost (#91). Such a report is held while this
-  /// runs, not acted on, so the user is never shown the sign-in screen for
-  /// having changed their password (#5). The network layer clears the
+  /// The session can be reported lost while this runs: before #136 because
+  /// the change ended the refresh token on the phone (#91), and still when,
+  /// say, HR resets the password at the same moment. Such a report is held
+  /// while this runs, not acted on, so the user is never shown the sign-in
+  /// screen for having changed their password (#5). The network layer clears the
   /// stored tokens as it reports, which can land on the pair the sign-in
   /// has just stored: after a held report the session is read back from
   /// what is stored, and stands only if it is still there.
@@ -223,8 +223,8 @@ class AuthSessionNotifier extends AsyncNotifier<AuthSession> {
       return result;
     }
 
-    // Signed in again, and a report was held: it was the dead refresh
-    // token's. Its clearing of the tokens may have landed on the new pair,
+    // Signed in again, and a report was held: it was about the old pair.
+    // Its clearing of the tokens may have landed on the new pair,
     // so the session is the one that can be read back from what is stored.
     final stored = (await ref.read(restoreSessionUseCaseProvider)()).getOrElse(
       const AuthSession.unauthenticated(),
