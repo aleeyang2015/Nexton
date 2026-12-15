@@ -171,6 +171,7 @@
   "emailRequired": "ກະລຸນາປ້ອນອີເມວ",
   "emailInvalid": "ຮູບແບບອີເມວບໍ່ຖືກຕ້ອງ",
   "passwordRequired": "ກະລຸນາປ້ອນລະຫັດຜ່ານ",
+  "passwordTooLong": "ຍາວເກີນໄປ: ບໍ່ເກີນ {max} ຕົວ. ຕົວອັກສອນ, ສະຫຼະ ຫຼື ວັນນະຍຸດລາວ ນັບເປັນ {lao}.",
   "passwordTooShort": "ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ {min} ຕົວອັກສອນ",
   "currentPasswordRequired": "ກະລຸນາປ້ອນລະຫັດຜ່ານປັດຈຸບັນ",
   "newPasswordSameAsCurrent": "ລະຫັດຜ່ານໃໝ່ຕ້ອງບໍ່ຊ້ຳກັບລະຫັດຜ່ານເກົ່າ",

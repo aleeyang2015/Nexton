@@ -200,6 +200,8 @@
   "emailRequired": "Please enter your email",
   "emailInvalid": "Invalid email format",
   "passwordRequired": "Please enter your password",
+  "passwordTooLong": "Too long: at most {max}. A Lao letter, vowel or tone mark counts as {lao}.",
+  "@passwordTooLong": {"placeholders": {"max": {"type": "int"}, "lao": {"type": "int"}}},
   "passwordTooShort": "Password must be at least {min} characters",
   "@passwordTooShort": {
     "placeholders": {"min": {"type": "int"}}

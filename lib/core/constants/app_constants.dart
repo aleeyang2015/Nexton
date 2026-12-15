@@ -112,6 +112,12 @@ class AppConstants {
 
   // Validation
   static const int minPasswordLength = 8;
+
+  /// The longest new password, in UTF-8 bytes: what the server's hash takes
+  /// (#139). An English letter is 1 byte; a Lao letter, vowel
+  /// mark or tone mark is [bytesPerLaoLetter] each.
+  static const int maxPasswordBytes = 72;
+  static const int bytesPerLaoLetter = 3;
   static const int maxUsernameLength = 30;
   static const int maxEmailLength = 255;
 

@@ -57,6 +57,11 @@ String? _byValidationCode(AppLocalizations l10n, String code) {
       return l10n.passwordRequired;
     case ValidationCode.passwordTooShort:
       return l10n.passwordTooShort(AppConstants.minPasswordLength);
+    case ValidationCode.passwordTooLong:
+      return l10n.passwordTooLong(
+        AppConstants.maxPasswordBytes,
+        AppConstants.bytesPerLaoLetter,
+      );
     case ValidationCode.currentPasswordRequired:
       return l10n.currentPasswordRequired;
     case ValidationCode.newPasswordSameAsCurrent:

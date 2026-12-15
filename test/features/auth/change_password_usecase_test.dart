@@ -64,6 +64,38 @@ void main() {
     test('exactly 8 characters passes — matches the backend length rule', () {
       expect(_validate('current-pass', '12345678', '12345678'), isNull);
     });
+
+    // The server's hash takes 72 bytes; a Lao letter is 3 of them (#139).
+    group('at most 72 bytes', () {
+      for (final (name, tooLong) in [
+        ('25 Lao letters (75 bytes)', 'ກ' * 25),
+        ('73 English letters', 'a' * 73),
+        ('24 Lao letters and one English (73 bytes)', '${'ກ' * 24}a'),
+        // Vowel and tone marks are 3 bytes each too: 19 letters as read.
+        ('a Lao phrase of 25 letters and marks', 'ຂ້ອຍຮັກປະເທດລາວຫຼາຍທີ່ສຸດ'),
+        ('19 emoji (76 bytes)', '😀' * 19),
+        ('72 letters and a space, which is sent too', '${'a' * 72} '),
+      ]) {
+        test('$name: refused on the new password', () {
+          // Unconfirmed too: the length is the one reported.
+          final failure = _validate('current-pass', tooLong, 'different');
+
+          expect(failure, isNotNull);
+          expect(failure!.field, ChangePasswordFields.next);
+          expect(failure.message, ValidationCode.passwordTooLong);
+        });
+      }
+
+      for (final (name, longest) in [
+        ('24 Lao letters', 'ກ' * 24),
+        ('72 English letters', 'a' * 72),
+        ('18 emoji', '😀' * 18),
+      ]) {
+        test('$name (72 bytes): accepted', () {
+          expect(_validate('current-pass', longest, longest), isNull);
+        });
+      }
+    });
   });
 
   group('ChangePasswordUseCase', () {

@@ -1034,6 +1034,12 @@ abstract class AppLocalizations {
   /// **'Please enter your password'**
   String get passwordRequired;
 
+  /// No description provided for @passwordTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long: at most {max}. A Lao letter, vowel or tone mark counts as {lao}.'**
+  String passwordTooLong(int max, int lao);
+
   /// No description provided for @passwordTooShort.
   ///
   /// In en, this message translates to:
